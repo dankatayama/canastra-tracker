@@ -63,6 +63,20 @@ const getScoreStyles = (score) => {
   return { color: 'text-gray-900 dark:text-gray-100', bg: 'bg-gray-100 dark:bg-gray-800', handicap: 0 };
 };
 
+// Keeps a score entry to an optional leading minus sign followed by digits
+const sanitizeScoreInput = (value) => {
+  const s = String(value ?? '');
+  const isNegative = s.trimStart().startsWith('-');
+  const digits = s.replace(/\D/g, '');
+  return (isNegative ? '-' : '') + digits;
+};
+
+// Flips the sign of a score entry (iPhone number keypads have no minus key)
+const toggleScoreSign = (value) => {
+  const s = sanitizeScoreInput(value);
+  return s.startsWith('-') ? s.slice(1) : '-' + s;
+};
+
 export default function CanastraApp() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -660,27 +674,49 @@ export default function CanastraApp() {
                       <span>Team 1</span>
                       <span className="text-xs bg-blue-100 dark:bg-blue-900/50 px-2 py-1 rounded text-blue-800 dark:text-blue-300">[{t1Initials}]</span>
                     </label>
-                    <input 
-                      type="number" pattern="[0-9]*" inputMode="numeric"
-                      value={pointModal.t1Score} onChange={e => setPointModal({...pointModal, t1Score: e.target.value})}
-                      className="w-full text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-blue-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
-                      placeholder="0" autoFocus
-                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        aria-label="Toggle negative for Team 1"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => setPointModal(prev => ({...prev, t1Score: toggleScoreSign(prev.t1Score)}))}
+                        className={`w-16 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t1Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
+                      >
+                        ±
+                      </button>
+                      <input
+                        type="text" inputMode="numeric" autoComplete="off"
+                        value={pointModal.t1Score} onChange={e => setPointModal({...pointModal, t1Score: sanitizeScoreInput(e.target.value)})}
+                        className="w-full min-w-0 text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-blue-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
+                        placeholder="0" autoFocus
+                      />
+                    </div>
                   </div>
                   <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-4 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
                     <label className="block text-sm font-black text-emerald-600 dark:text-emerald-400 mb-2 uppercase tracking-wide flex justify-between items-center">
                       <span>Team 2</span>
                       <span className="text-xs bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded text-emerald-800 dark:text-emerald-300">[{t2Initials}]</span>
                     </label>
-                    <input 
-                      type="number" pattern="[0-9]*" inputMode="numeric"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') document.getElementById('save-round-btn').click();
-                      }}
-                      value={pointModal.t2Score} onChange={e => setPointModal({...pointModal, t2Score: e.target.value})}
-                      className="w-full text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
-                      placeholder="0"
-                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        aria-label="Toggle negative for Team 2"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => setPointModal(prev => ({...prev, t2Score: toggleScoreSign(prev.t2Score)}))}
+                        className={`w-16 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t2Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
+                      >
+                        ±
+                      </button>
+                      <input
+                        type="text" inputMode="numeric" autoComplete="off"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSavePoints();
+                        }}
+                        value={pointModal.t2Score} onChange={e => setPointModal({...pointModal, t2Score: sanitizeScoreInput(e.target.value)})}
+                        className="w-full min-w-0 text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
+                        placeholder="0"
+                      />
+                    </div>
                   </div>
                 </div>
 
