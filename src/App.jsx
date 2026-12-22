@@ -136,7 +136,7 @@ export default function CanastraApp() {
       <h1 className="text-3xl font-black text-gray-800 dark:text-gray-100 mb-8 text-center tracking-tight">Canastra Tracker</h1>
       
       <button onClick={() => setView('new_game')} className="w-full max-w-sm flex items-center p-4 bg-blue-600 text-white rounded-2xl shadow-md hover:bg-blue-700 transition-colors active:scale-95">
-        <Play className="mr-4" /> <span className="text-lg font-bold">Start New Game</span>
+        <Play className="mr-4" /> <span className="text-lg font-bold">Start New Match</span>
       </button>
       <button onClick={() => setView('dashboard')} className="w-full max-w-sm flex items-center p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors active:scale-95">
         <BarChart2 className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Dashboard & Metrics</span>
@@ -254,7 +254,11 @@ export default function CanastraApp() {
               </tr>
             </thead>
             <tbody>
-              {stats.sort((a, b) => b.winRatio - a.winRatio).map(s => (
+              {stats.sort((a, b) =>
+                b.winRatio - a.winRatio ||
+                Number(b.ptsPerGame) - Number(a.ptsPerGame) ||
+                a.name.localeCompare(b.name)
+              ).map(s => (
                 <tr key={s.id} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
                   <td className="p-4">
                     <div className="font-bold dark:text-white">{s.name}</div>
@@ -562,7 +566,7 @@ export default function CanastraApp() {
     const t2Styles = getScoreStyles(t2Total);
 
     return (
-      <div className="flex flex-col h-[100dvh] bg-gray-50 dark:bg-gray-900">
+      <div className="flex flex-col h-[95dvh] bg-gray-50 dark:bg-gray-900">
         {/* Top Navbar */}
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4 sticky top-0 z-10 flex justify-between items-center shadow-sm">
            <button onClick={() => setView('landing')} className="p-2 -ml-2 text-gray-600 dark:text-gray-300 active:scale-95 bg-gray-100 dark:bg-gray-700 rounded-full"><Home size={20} /></button>
@@ -734,7 +738,7 @@ export default function CanastraApp() {
   if (authLoading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 font-bold dark:text-white text-gray-500 text-xl tracking-tight animate-pulse">Loading Canastra Tracker...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans selection:bg-blue-200">
+    <div className="min-h-[100dvh] bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans selection:bg-blue-200">
       {view === 'landing' && renderLanding()}
       {view === 'players' && renderPlayers()}
       {view === 'dashboard' && renderDashboard()}
