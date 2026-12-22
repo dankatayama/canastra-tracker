@@ -152,54 +152,134 @@ export default function CanastraApp() {
 
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerInitials, setNewPlayerInitials] = useState('');
+  const [editingPlayerId, setEditingPlayerId] = useState(null);
+  const [playerDeleteConfirm, setPlayerDeleteConfirm] = useState(false);
 
-  const handleAddPlayer = async (e) => {
-    e.preventDefault();
-    if (!newPlayerName.trim() || !newPlayerInitials.trim() || !user) return;
-    try {
-      await addDoc(collection(db, PLAYERS_PATH), {
-        name: newPlayerName.trim(),
-        initials: newPlayerInitials.trim().toUpperCase(),
-        createdAt: serverTimestamp()
-      });
-      setNewPlayerName('');
-      setNewPlayerInitials('');
-    } catch (err) { console.error("Error adding player:", err); }
+  const resetPlayerForm = () => {
+    setNewPlayerName('');
+    setNewPlayerInitials('');
+    setEditingPlayerId(null);
+    setPlayerDeleteConfirm(false);
   };
 
-  const renderPlayers = () => (
+  const handleSelectPlayer = (p) => {
+    if (editingPlayerId === p.id) { resetPlayerForm(); return; }
+    setEditingPlayerId(p.id);
+    setNewPlayerName(p.name || '');
+    setNewPlayerInitials(p.initials || '');
+    setPlayerDeleteConfirm(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSavePlayer = async (e) => {
+    e.preventDefault();
+    if (!newPlayerName.trim() || !newPlayerInitials.trim() || !user) return;
+    const data = {
+      name: newPlayerName.trim(),
+      initials: newPlayerInitials.trim().toUpperCase(),
+    };
+    try {
+      if (editingPlayerId) {
+        await updateDoc(doc(db, PLAYERS_PATH, editingPlayerId), data);
+      } else {
+        await addDoc(collection(db, PLAYERS_PATH), { ...data, createdAt: serverTimestamp() });
+      }
+      resetPlayerForm();
+    } catch (err) { console.error("Error saving player:", err); }
+  };
+
+  const countGamesWithPlayer = (playerId) =>
+    games.filter(g => g.team1?.includes(playerId) || g.team2?.includes(playerId)).length;
+
+  const handleDeletePlayer = async () => {
+    if (!editingPlayerId || !user) return;
+    if (countGamesWithPlayer(editingPlayerId) > 0) { setPlayerDeleteConfirm(false); return; }
+    try {
+      await deleteDoc(doc(db, PLAYERS_PATH, editingPlayerId));
+      resetPlayerForm();
+    } catch (err) { console.error("Error deleting player:", err); }
+  };
+
+  const renderPlayers = () => {
+    const editingPlayer = players.find(p => p.id === editingPlayerId);
+    const isEditing = Boolean(editingPlayerId);
+    const gamesWithPlayer = isEditing ? countGamesWithPlayer(editingPlayerId) : 0;
+    const canDeletePlayer = isEditing && gamesWithPlayer === 0;
+
+    return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center mb-6">
-        <button onClick={() => setView('landing')} className="p-2 mr-2 bg-gray-100 dark:bg-gray-800 rounded-full active:scale-95"><ChevronLeft /></button>
+        <button onClick={() => { resetPlayerForm(); setView('landing'); }} className="p-2 mr-2 bg-gray-100 dark:bg-gray-800 rounded-full active:scale-95"><ChevronLeft /></button>
         <h2 className="text-2xl font-bold dark:text-white">Player Register</h2>
       </div>
 
-      <form onSubmit={handleAddPlayer} className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 mb-6">
-        <h3 className="font-semibold mb-3 dark:text-white flex items-center"><Plus size={18} className="mr-2 text-blue-500"/> Add New Player</h3>
+      <form onSubmit={handleSavePlayer} className={`bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border mb-6 relative overflow-hidden ${isEditing ? 'border-blue-400 dark:border-blue-500' : 'border-gray-200 dark:border-gray-700'}`}>
+        <h3 className="font-semibold mb-3 dark:text-white flex items-center">
+          {isEditing
+            ? <><Edit2 size={18} className="mr-2 text-blue-500"/> Edit Player</>
+            : <><Plus size={18} className="mr-2 text-blue-500"/> Add New Player</>}
+        </h3>
         <div className="space-y-3">
           <input type="text" placeholder="Full Name" value={newPlayerName} onChange={e => setNewPlayerName(e.target.value)}
             className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-shadow" required />
           <input type="text" placeholder="Initials (e.g. JD)" maxLength={4} value={newPlayerInitials} onChange={e => setNewPlayerInitials(e.target.value)}
             className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-shadow uppercase" required />
           <button type="submit" className="w-full bg-blue-600 text-white p-3 rounded-xl font-bold hover:bg-blue-700 flex items-center justify-center transition-colors active:scale-95">
-            Save Player
+            {isEditing ? <><Check size={18} className="mr-2" /> Save Changes</> : 'Save Player'}
           </button>
+          {isEditing && (
+            <div className="flex gap-3">
+              <button type="button" onClick={resetPlayerForm} className="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white p-3 rounded-xl font-semibold active:scale-95">
+                Cancel
+              </button>
+              <button type="button" onClick={() => canDeletePlayer && setPlayerDeleteConfirm(true)} disabled={!canDeletePlayer}
+                className={`flex-1 p-3 rounded-xl font-semibold flex items-center justify-center ${canDeletePlayer ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 active:scale-95' : 'bg-gray-100 dark:bg-gray-700/50 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}>
+                <Trash2 size={18} className="mr-2" /> Delete
+              </button>
+            </div>
+          )}
+          {isEditing && !canDeletePlayer && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-start">
+              <Info size={14} className="mr-1 mt-0.5 shrink-0" />
+              {editingPlayer?.name || 'This player'} can't be deleted because they appear in {gamesWithPlayer} saved game{gamesWithPlayer === 1 ? '' : 's'}.
+            </p>
+          )}
         </div>
+
+        {canDeletePlayer && playerDeleteConfirm && (
+          <div className="absolute inset-0 bg-white/95 dark:bg-gray-800/95 z-20 flex flex-col items-center justify-center p-5 text-center">
+            <AlertTriangle size={32} className="mb-2 text-red-500" />
+            <p className="font-bold text-gray-800 dark:text-gray-100 mb-1">Delete {editingPlayer?.name || 'this player'} permanently?</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">This cannot be undone.</p>
+            <div className="flex space-x-3 w-full max-w-[260px]">
+              <button type="button" onClick={() => setPlayerDeleteConfirm(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl font-semibold active:scale-95">Cancel</button>
+              <button type="button" onClick={handleDeletePlayer} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl font-semibold active:scale-95">Delete</button>
+            </div>
+          </div>
+        )}
       </form>
 
       <div className="space-y-2">
         <h3 className="font-semibold text-gray-600 dark:text-gray-300 mb-3 px-1">Registered Players ({players.length})</h3>
         {players.length === 0 ? (
           <p className="text-gray-500 text-center py-6 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700">No players added yet.</p>
-        ) : players.map(p => (
-          <div key={p.id} className="flex justify-between items-center p-4 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl shadow-sm">
-            <span className="font-semibold dark:text-white">{p.name}</span>
-            <span className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1 rounded-lg text-sm font-black tracking-widest">{p.initials}</span>
-          </div>
-        ))}
+        ) : players.map(p => {
+          const isSelected = p.id === editingPlayerId;
+          return (
+            <button type="button" key={p.id} onClick={() => handleSelectPlayer(p)}
+              className={`w-full text-left flex justify-between items-center p-4 bg-white dark:bg-gray-800 border rounded-xl shadow-sm transition-colors active:scale-[0.99] ${isSelected ? 'border-blue-500 ring-2 ring-blue-500/40' : 'border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
+              <span className="font-semibold dark:text-white">{p.name}</span>
+              <span className="flex items-center gap-3">
+                <span className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1 rounded-lg text-sm font-black tracking-widest">{p.initials}</span>
+                <Edit2 size={16} className={isSelected ? 'text-blue-500' : 'text-gray-300 dark:text-gray-500'} />
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
-  );
+    );
+  };
 
   const renderDashboard = () => {
     // Calculate metrics in-memory
