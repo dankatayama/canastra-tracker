@@ -188,8 +188,12 @@ export default function CanastraApp() {
     } catch (err) { console.error("Error saving player:", err); }
   };
 
+  const countGamesWithPlayer = (playerId) =>
+    games.filter(g => g.team1?.includes(playerId) || g.team2?.includes(playerId)).length;
+
   const handleDeletePlayer = async () => {
     if (!editingPlayerId || !user) return;
+    if (countGamesWithPlayer(editingPlayerId) > 0) { setPlayerDeleteConfirm(false); return; }
     try {
       await deleteDoc(doc(db, PLAYERS_PATH, editingPlayerId));
       resetPlayerForm();
@@ -199,9 +203,8 @@ export default function CanastraApp() {
   const renderPlayers = () => {
     const editingPlayer = players.find(p => p.id === editingPlayerId);
     const isEditing = Boolean(editingPlayerId);
-    const gamesWithPlayer = isEditing
-      ? games.filter(g => g.team1?.includes(editingPlayerId) || g.team2?.includes(editingPlayerId)).length
-      : 0;
+    const gamesWithPlayer = isEditing ? countGamesWithPlayer(editingPlayerId) : 0;
+    const canDeletePlayer = isEditing && gamesWithPlayer === 0;
 
     return (
     <div className="p-4 max-w-lg mx-auto">
@@ -229,22 +232,25 @@ export default function CanastraApp() {
               <button type="button" onClick={resetPlayerForm} className="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white p-3 rounded-xl font-semibold active:scale-95">
                 Cancel
               </button>
-              <button type="button" onClick={() => setPlayerDeleteConfirm(true)} className="flex-1 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-xl font-semibold flex items-center justify-center active:scale-95">
+              <button type="button" onClick={() => canDeletePlayer && setPlayerDeleteConfirm(true)} disabled={!canDeletePlayer}
+                className={`flex-1 p-3 rounded-xl font-semibold flex items-center justify-center ${canDeletePlayer ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 active:scale-95' : 'bg-gray-100 dark:bg-gray-700/50 text-gray-400 dark:text-gray-500 cursor-not-allowed'}`}>
                 <Trash2 size={18} className="mr-2" /> Delete
               </button>
             </div>
           )}
+          {isEditing && !canDeletePlayer && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-start">
+              <Info size={14} className="mr-1 mt-0.5 shrink-0" />
+              {editingPlayer?.name || 'This player'} can't be deleted because they appear in {gamesWithPlayer} saved game{gamesWithPlayer === 1 ? '' : 's'}.
+            </p>
+          )}
         </div>
 
-        {isEditing && playerDeleteConfirm && (
+        {canDeletePlayer && playerDeleteConfirm && (
           <div className="absolute inset-0 bg-white/95 dark:bg-gray-800/95 z-20 flex flex-col items-center justify-center p-5 text-center">
             <AlertTriangle size={32} className="mb-2 text-red-500" />
             <p className="font-bold text-gray-800 dark:text-gray-100 mb-1">Delete {editingPlayer?.name || 'this player'} permanently?</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              {gamesWithPlayer > 0
-                ? `They appear in ${gamesWithPlayer} saved game${gamesWithPlayer === 1 ? '' : 's'}. Those games will show "?" in their place and they will leave the dashboard.`
-                : 'This cannot be undone.'}
-            </p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">This cannot be undone.</p>
             <div className="flex space-x-3 w-full max-w-[260px]">
               <button type="button" onClick={() => setPlayerDeleteConfirm(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl font-semibold active:scale-95">Cancel</button>
               <button type="button" onClick={handleDeletePlayer} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl font-semibold active:scale-95">Delete</button>
