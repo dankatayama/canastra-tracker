@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Home, Users, BarChart2, BookOpen, Play, Edit2, Trash2, Plus, 
-  ChevronLeft, Check, Trophy, AlertCircle, X, Info, AlertTriangle
+  ChevronLeft, ChevronRight, Check, Trophy, AlertCircle, X, Info, AlertTriangle
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { 
@@ -77,10 +77,67 @@ const toggleScoreSign = (value) => {
   return s.startsWith('-') ? s.slice(1) : '-' + s;
 };
 
+// Final totals for a game
+const getGameTotals = (g) => ({
+  t1: g.rounds?.reduce((sum, r) => sum + (r.t1Score || 0), 0) || 0,
+  t2: g.rounds?.reduce((sum, r) => sum + (r.t2Score || 0), 0) || 0,
+});
+
+// A player's finished matches, most recent first (games are already sorted newest first)
+const getPlayerResults = (games, playerId) => {
+  const results = [];
+  games.forEach(g => {
+    const isT1 = g.team1?.includes(playerId);
+    const isT2 = g.team2?.includes(playerId);
+    if (!isT1 && !isT2) return;
+    const { t1, t2 } = getGameTotals(g);
+    if (!(t1 >= WIN_SCORE || t2 >= WIN_SCORE || g.isCompleted)) return;
+    const own = isT1 ? t1 : t2;
+    const other = isT1 ? t2 : t1;
+    results.push({
+      gameId: g.id,
+      won: own > other,
+      points: own,
+      spread: own - other,
+      rounds: g.rounds?.length || 0,
+      teammateIds: (isT1 ? g.team1 : g.team2).filter(id => id !== playerId),
+      opponentIds: isT1 ? g.team2 : g.team1,
+    });
+  });
+  return results;
+};
+
+const formatSpread = (n) => {
+  const v = Math.round(n);
+  return v > 0 ? `+${v}` : `${v}`;
+};
+
+const spreadColor = (n) => {
+  const v = Math.round(n);
+  if (v > 0) return 'text-green-600 dark:text-green-400';
+  if (v < 0) return 'text-red-600 dark:text-red-400';
+  return 'text-gray-500 dark:text-gray-400';
+};
+
+// Last five results: green check = win, red X = loss, empty outline = no match yet
+const FormCircles = ({ results }) => (
+  <div className="flex gap-1 justify-center">
+    {[0, 1, 2, 3, 4].map(i => {
+      const r = results[i];
+      if (!r) return <span key={i} title="No match" className="w-5 h-5 rounded-full border-2 border-gray-300 dark:border-gray-600 shrink-0" />;
+      return r.won ? (
+        <span key={i} title="Win" className="w-5 h-5 rounded-full bg-green-500 text-white flex items-center justify-center shrink-0"><Check size={12} strokeWidth={4} /></span>
+      ) : (
+        <span key={i} title="Loss" className="w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center shrink-0"><X size={12} strokeWidth={4} /></span>
+      );
+    })}
+  </div>
+);
+
 export default function CanastraApp() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [view, setView] = useState('landing'); // landing, players, dashboard, game_register, new_game, active_game
+  const [view, setView] = useState('landing'); // landing, players, dashboard, player_details, game_register, new_game, active_game
   
   const [players, setPlayers] = useState([]);
   const [games, setGames] = useState([]);
@@ -281,38 +338,24 @@ export default function CanastraApp() {
     );
   };
 
+  const [statsPlayerId, setStatsPlayerId] = useState(null);
+
   const renderDashboard = () => {
     // Calculate metrics in-memory
     const stats = players.map(p => {
-      let totalGames = 0;
-      let totalVictories = 0;
-      let totalPoints = 0;
-
-      games.forEach(g => {
-        const isT1 = g.team1.includes(p.id);
-        const isT2 = g.team2.includes(p.id);
-        if (!isT1 && !isT2) return;
-
-        const t1Score = g.rounds?.reduce((sum, r) => sum + (r.t1Score || 0), 0) || 0;
-        const t2Score = g.rounds?.reduce((sum, r) => sum + (r.t2Score || 0), 0) || 0;
-        
-        // Count finished games only
-        if (t1Score >= WIN_SCORE || t2Score >= WIN_SCORE || g.isCompleted) {
-           totalGames++;
-           const playerTeamScore = isT1 ? t1Score : t2Score;
-           const otherTeamScore = isT1 ? t2Score : t1Score;
-           
-           totalPoints += playerTeamScore;
-           if (playerTeamScore > otherTeamScore) {
-             totalVictories++;
-           }
-        }
-      });
+      const results = getPlayerResults(games, p.id);
+      const totalGames = results.length;
+      const totalVictories = results.filter(r => r.won).length;
+      const totalPoints = results.reduce((s, r) => s + r.points, 0);
+      const totalRounds = results.reduce((s, r) => s + r.rounds, 0);
 
       const winRatio = totalGames > 0 ? Math.round((totalVictories / totalGames) * 100) : 0;
       const ptsPerGame = totalGames > 0 ? (totalPoints / totalGames).toFixed(1) : 0;
-      return { ...p, totalGames, totalVictories, winRatio, totalPoints, ptsPerGame };
+      const ptsPerRound = totalRounds > 0 ? (totalPoints / totalRounds).toFixed(1) : 0;
+      return { ...p, results, totalGames, totalVictories, winRatio, totalPoints, ptsPerGame, ptsPerRound };
     });
+
+    const openPlayer = (id) => { setStatsPlayerId(id); setView('player_details'); window.scrollTo(0, 0); };
 
     return (
       <div className="p-4 max-w-4xl mx-auto">
@@ -322,15 +365,17 @@ export default function CanastraApp() {
         </div>
 
         <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Games</th>
+                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Last 5</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Wins</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Win %</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Total Pts</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Pts/Game</th>
+                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Pts/Round</th>
               </tr>
             </thead>
             <tbody>
@@ -339,24 +384,131 @@ export default function CanastraApp() {
                 Number(b.ptsPerGame) - Number(a.ptsPerGame) ||
                 a.name.localeCompare(b.name)
               ).map(s => (
-                <tr key={s.id} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
+                <tr key={s.id} onClick={() => openPlayer(s.id)} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer">
                   <td className="p-4">
-                    <div className="font-bold dark:text-white">{s.name}</div>
+                    <div className="font-bold dark:text-white flex items-center">{s.name} <ChevronRight size={16} className="ml-1 text-gray-300 dark:text-gray-500" /></div>
                     <div className="text-xs font-bold text-gray-400">{s.initials}</div>
                   </td>
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.totalGames}</td>
+                  <td className="p-4 text-center"><FormCircles results={s.results} /></td>
                   <td className="p-4 text-center text-green-600 font-bold">{s.totalVictories}</td>
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.winRatio}%</td>
                   <td className="p-4 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{s.totalPoints}</td>
                   <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerGame}</td>
+                  <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerRound}</td>
                 </tr>
               ))}
               {stats.length === 0 && (
-                <tr><td colSpan="6" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
+                <tr><td colSpan="8" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+        {stats.length > 0 && <p className="text-xs text-gray-400 mt-3 px-1">Tap a player for adversaries and partners. Last 5 shows the most recent match on the left.</p>}
+      </div>
+    );
+  };
+
+  const renderPlayerDetails = () => {
+    const player = players.find(p => p.id === statsPlayerId);
+    if (!player) {
+      return (
+        <div className="p-4 max-w-lg mx-auto text-center text-gray-500">
+          <p className="mb-4">Player not found.</p>
+          <button onClick={() => setView('dashboard')} className="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl font-semibold">Back to Dashboard</button>
+        </div>
+      );
+    }
+
+    const results = getPlayerResults(games, player.id);
+    const wins = results.filter(r => r.won).length;
+    const losses = results.length - wins;
+    const winPct = results.length > 0 ? Math.round((wins / results.length) * 100) : 0;
+    const avgSpread = results.length > 0 ? results.reduce((s, r) => s + r.spread, 0) / results.length : 0;
+
+    const buildRows = (key) => {
+      const map = {};
+      results.forEach(r => {
+        r[key].forEach(id => {
+          if (!map[id]) map[id] = { id, games: 0, wins: 0, spreadSum: 0 };
+          map[id].games++;
+          if (r.won) map[id].wins++;
+          map[id].spreadSum += r.spread;
+        });
+      });
+      return Object.values(map).map(row => {
+        const other = players.find(p => p.id === row.id);
+        return {
+          ...row,
+          name: other?.name || 'Unknown player',
+          initials: other?.initials || '?',
+          losses: row.games - row.wins,
+          winPct: Math.round((row.wins / row.games) * 100),
+          avgSpread: row.spreadSum / row.games,
+        };
+      }).sort((a, b) => b.games - a.games || b.winPct - a.winPct || a.name.localeCompare(b.name));
+    };
+
+    const renderRelationTable = (title, subtitle, rows) => (
+      <div className="mb-6">
+        <h3 className="font-black text-lg dark:text-white px-1">{title}</h3>
+        <p className="text-xs text-gray-400 mb-2 px-1">{subtitle}</p>
+        <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 text-xs uppercase tracking-wide whitespace-nowrap text-gray-500 dark:text-gray-300">
+                <th className="p-3 font-bold">Player</th>
+                <th className="p-3 font-bold text-center">Matches</th>
+                <th className="p-3 font-bold text-center">W-L</th>
+                <th className="p-3 font-bold text-center">Win %</th>
+                <th className="p-3 font-bold text-center">Avg Spread</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.id} className="border-b border-gray-100 dark:border-gray-700 last:border-0">
+                  <td className="p-3">
+                    <div className="font-bold dark:text-white">{r.name}</div>
+                    <div className="text-xs font-bold text-gray-400">{r.initials}</div>
+                  </td>
+                  <td className="p-3 text-center font-medium dark:text-gray-300">{r.games}</td>
+                  <td className="p-3 text-center font-mono font-bold whitespace-nowrap"><span className="text-green-600 dark:text-green-400">{r.wins}</span><span className="text-gray-400">-</span><span className="text-red-600 dark:text-red-400">{r.losses}</span></td>
+                  <td className="p-3 text-center font-medium dark:text-gray-300">{r.winPct}%</td>
+                  <td className={`p-3 text-center font-mono font-bold ${spreadColor(r.avgSpread)}`}>{formatSpread(r.avgSpread)}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr><td colSpan="5" className="p-6 text-center text-gray-500">No finished matches yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+
+    return (
+      <div className="p-4 max-w-lg mx-auto pb-12">
+        <div className="flex items-center mb-6">
+          <button onClick={() => setView('dashboard')} className="p-2 mr-2 bg-gray-100 dark:bg-gray-800 rounded-full active:scale-95"><ChevronLeft /></button>
+          <h2 className="text-2xl font-bold dark:text-white">{player.name}</h2>
+          <span className="ml-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1 rounded-lg text-sm font-black tracking-widest">{player.initials}</span>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
+          <div className="grid grid-cols-4 gap-2 text-center mb-4">
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Matches</div><div className="text-xl font-black dark:text-white">{results.length}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">W-L</div><div className="text-xl font-black font-mono"><span className="text-green-600 dark:text-green-400">{wins}</span><span className="text-gray-400">-</span><span className="text-red-600 dark:text-red-400">{losses}</span></div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Win %</div><div className="text-xl font-black dark:text-white">{winPct}%</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Spread</div><div className={`text-xl font-black font-mono ${spreadColor(avgSpread)}`}>{formatSpread(avgSpread)}</div></div>
+          </div>
+          <div className="flex items-center justify-center gap-3">
+            <span className="text-xs font-bold text-gray-400 uppercase">Last 5</span>
+            <FormCircles results={results} />
+          </div>
+        </div>
+
+        {renderRelationTable('Adversaries', 'Record and average point spread when playing against each player', buildRows('opponentIds'))}
+        {renderRelationTable('Partners', 'Record and average point spread when teamed with each player', buildRows('teammateIds'))}
       </div>
     );
   };
@@ -822,6 +974,7 @@ export default function CanastraApp() {
       {view === 'landing' && renderLanding()}
       {view === 'players' && renderPlayers()}
       {view === 'dashboard' && renderDashboard()}
+      {view === 'player_details' && renderPlayerDetails()}
       {view === 'game_register' && renderGameRegister()}
       {view === 'new_game' && renderNewGame()}
       {view === 'active_game' && renderActiveGame()}
