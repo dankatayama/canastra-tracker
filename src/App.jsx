@@ -287,6 +287,7 @@ export default function CanastraApp() {
       let totalGames = 0;
       let totalVictories = 0;
       let totalPoints = 0;
+      let totalRounds = 0;
 
       games.forEach(g => {
         const isT1 = g.team1.includes(p.id);
@@ -303,6 +304,7 @@ export default function CanastraApp() {
            const otherTeamScore = isT1 ? t2Score : t1Score;
            
            totalPoints += playerTeamScore;
+           totalRounds += g.rounds?.length || 0;
            if (playerTeamScore > otherTeamScore) {
              totalVictories++;
            }
@@ -311,7 +313,8 @@ export default function CanastraApp() {
 
       const winRatio = totalGames > 0 ? Math.round((totalVictories / totalGames) * 100) : 0;
       const ptsPerGame = totalGames > 0 ? (totalPoints / totalGames).toFixed(1) : 0;
-      return { ...p, totalGames, totalVictories, winRatio, totalPoints, ptsPerGame };
+      const ptsPerRound = totalRounds > 0 ? (totalPoints / totalRounds).toFixed(1) : 0;
+      return { ...p, totalGames, totalVictories, winRatio, totalPoints, ptsPerGame, ptsPerRound };
     });
 
     return (
@@ -322,7 +325,7 @@ export default function CanastraApp() {
         </div>
 
         <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+          <table className="w-full text-left border-collapse min-w-[680px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
@@ -331,6 +334,7 @@ export default function CanastraApp() {
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Win %</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Total Pts</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Pts/Game</th>
+                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center">Pts/Round</th>
               </tr>
             </thead>
             <tbody>
@@ -349,10 +353,11 @@ export default function CanastraApp() {
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.winRatio}%</td>
                   <td className="p-4 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{s.totalPoints}</td>
                   <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerGame}</td>
+                  <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerRound}</td>
                 </tr>
               ))}
               {stats.length === 0 && (
-                <tr><td colSpan="6" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
+                <tr><td colSpan="7" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
               )}
             </tbody>
           </table>
