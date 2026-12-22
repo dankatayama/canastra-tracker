@@ -446,7 +446,11 @@ export default function CanastraApp() {
           winPct: Math.round((row.wins / row.games) * 100),
           avgSpread: row.spreadSum / row.games,
         };
-      }).sort((a, b) => b.games - a.games || b.winPct - a.winPct || a.name.localeCompare(b.name));
+      }).sort((a, b) =>
+        b.winPct - a.winPct ||
+        Math.round(b.avgSpread) - Math.round(a.avgSpread) ||
+        a.name.localeCompare(b.name)
+      );
     };
 
     const renderRelationTable = (title, subtitle, rows) => (
