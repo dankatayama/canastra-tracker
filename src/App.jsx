@@ -442,20 +442,20 @@ export default function CanastraApp() {
           <h2 className="text-2xl font-bold dark:text-white">Dashboard</h2>
         </div>
 
-        <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div className="overflow-auto max-h-[max(18rem,calc(100dvh-12rem))] bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
           <table className="w-full text-left border-collapse min-w-[1040px]">
             <thead>
-              <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
-                <th className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_-1px_0_0_#e5e7eb] dark:shadow-[inset_-1px_0_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Wins</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Win %</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Avg Spread</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Total Pts</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Round</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Game</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Games</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Rounds/Game</th>
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Last 5</th>
+              <tr>
+                <th className="sticky top-0 left-0 z-20 bg-gray-50 dark:bg-gray-700 shadow-[inset_-1px_-1px_0_#e5e7eb] dark:shadow-[inset_-1px_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Win %</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Avg Spread</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Total Pts</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Round</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Game</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Games</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Rounds/Game</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Wins</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Last 5</th>
               </tr>
             </thead>
             <tbody>
@@ -465,7 +465,6 @@ export default function CanastraApp() {
                     <div className="font-bold dark:text-white flex items-center whitespace-nowrap">{s.name}<RankChange change={s.rankChange} /><ChevronRight size={16} className="ml-1 text-gray-300 dark:text-gray-500" /></div>
                     <div className="text-xs font-bold text-gray-400">{s.initials}</div>
                   </td>
-                  <td className="p-4 text-center text-green-600 font-bold">{s.wins}</td>
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.winPct}%</td>
                   <td className={`p-4 text-center font-mono font-bold ${spreadColor(s.avgSpread)}`}>{formatSpread(s.avgSpread)}</td>
                   <td className="p-4 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{s.totalPoints}</td>
@@ -473,6 +472,7 @@ export default function CanastraApp() {
                   <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerGame}</td>
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.matches}</td>
                   <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.roundsPerGame}</td>
+                  <td className="p-4 text-center text-green-600 font-bold">{s.wins}</td>
                   <td className="p-4 text-center"><FormCircles results={s.results} /></td>
                 </tr>
               ))}
