@@ -15,7 +15,7 @@ export default defineConfig({
         name: 'Canastra Tracker',
         short_name: 'Canastra',
         description: 'Score keeping and stats for our Canastra games',
-        theme_color: '#2563eb',
+        theme_color: '#1d2f6f',
         background_color: '#f9fafb',
         display: 'standalone',
         start_url: '/',
