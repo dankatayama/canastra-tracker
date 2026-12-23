@@ -808,7 +808,7 @@ export default function CanastraApp() {
     const currentDealerId = calculateDealerId(currentRoundNum - 1, game.team1, game.team2, game.d1, game.d2);
     const currentDealer = players.find(p => p.id === currentDealerId);
 
-    const getInitials = (teamIds) => teamIds.map(id => players.find(p => p.id === id)?.initials || '?').join(', ');
+    const getInitials = (teamIds) => teamIds.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
     const t1Initials = getInitials(game.team1);
     const t2Initials = getInitials(game.team2);
 
@@ -862,8 +862,7 @@ export default function CanastraApp() {
         {/* Scorecards */}
         <div className="flex-none flex p-4 gap-4 max-w-2xl mx-auto w-full">
           <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-sm border border-gray-100 dark:border-gray-700 relative overflow-hidden transition-colors ${t1Styles.bg}`}>
-            <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">Team 1</h3>
-            <div className="text-xs font-black text-gray-400 dark:text-gray-500 mb-2 bg-white/50 dark:bg-black/20 px-2 py-0.5 rounded">[{t1Initials}]</div>
+            <h3 className="text-2xl font-black text-gray-700 dark:text-gray-200 mb-2 leading-tight tracking-wide">{t1Initials}</h3>
             <span className={`text-6xl font-black mb-1 ${t1Styles.color} tracking-tighter`}>{t1Total}</span>
             {t1Styles.handicap > 0 ? (
               <span className={`text-xs font-black px-3 py-1 mt-2 rounded-full bg-white/60 dark:bg-black/30 shadow-sm ${t1Styles.color}`}>
@@ -873,8 +872,7 @@ export default function CanastraApp() {
           </div>
           
           <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-sm border border-gray-100 dark:border-gray-700 relative overflow-hidden transition-colors ${t2Styles.bg}`}>
-             <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">Team 2</h3>
-            <div className="text-xs font-black text-gray-400 dark:text-gray-500 mb-2 bg-white/50 dark:bg-black/20 px-2 py-0.5 rounded">[{t2Initials}]</div>
+            <h3 className="text-2xl font-black text-gray-700 dark:text-gray-200 mb-2 leading-tight tracking-wide">{t2Initials}</h3>
             <span className={`text-6xl font-black mb-1 ${t2Styles.color} tracking-tighter`}>{t2Total}</span>
             {t2Styles.handicap > 0 ? (
               <span className={`text-xs font-black px-3 py-1 mt-2 rounded-full bg-white/60 dark:bg-black/30 shadow-sm ${t2Styles.color}`}>
@@ -890,7 +888,7 @@ export default function CanastraApp() {
              <WinningCard size={40} className="mb-3 text-yellow-300 drop-shadow-md" />
              <h2 className="text-3xl font-black mb-2 tracking-tight">Canastra Match Over!</h2>
              <p className="text-xl font-bold mb-4 bg-white/20 px-4 py-1 rounded-lg">
-               {t1Total > t2Total ? 'Team 1 Wins!' : t1Total < t2Total ? 'Team 2 Wins!' : 'It\'s a Tie!'}
+               {t1Total > t2Total ? `${t1Initials} win!` : t1Total < t2Total ? `${t2Initials} win!` : 'It\'s a Tie!'}
              </p>
              <button onClick={() => setView('landing')} className="bg-white text-green-700 px-6 py-3 rounded-xl font-black shadow-sm active:scale-95">Back to Home</button>
           </div>
@@ -904,8 +902,8 @@ export default function CanastraApp() {
                 <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 text-xs uppercase tracking-widest text-gray-500 dark:text-gray-400 font-black">
                   <th className="py-4 px-2">Rnd</th>
                   <th className="py-4 px-2">Dlr</th>
-                  <th className="py-4 px-2 text-blue-500">T1 Pts</th>
-                  <th className="py-4 px-2 text-emerald-500">T2 Pts</th>
+                  <th className="py-4 px-2 text-blue-500">{t1Initials}</th>
+                  <th className="py-4 px-2 text-emerald-500">{t2Initials}</th>
                   <th className="py-4 px-2"></th>
                 </tr>
               </thead>
@@ -961,14 +959,13 @@ export default function CanastraApp() {
                 
                 <div className="space-y-3 mb-3">
                   <div className="bg-blue-50/50 dark:bg-blue-900/10 p-2 pl-3 rounded-2xl flex items-center gap-2 border border-blue-100 dark:border-blue-900/30">
-                    <label htmlFor="t1-score" className="w-20 shrink-0 text-sm font-black text-blue-600 dark:text-blue-400 uppercase tracking-wide flex flex-col items-start gap-1">
-                      <span>Team 1</span>
-                      <span className="text-xs bg-blue-100 dark:bg-blue-900/50 px-2 py-1 rounded text-blue-800 dark:text-blue-300">[{t1Initials}]</span>
+                    <label htmlFor="t1-score" className="w-24 shrink-0 text-lg leading-tight font-black text-blue-600 dark:text-blue-400">
+                      {t1Initials}
                     </label>
                     <div className="flex flex-1 min-w-0 gap-2">
                       <button
                         type="button"
-                        aria-label="Toggle negative for Team 1"
+                        aria-label={`Toggle negative for ${t1Initials}`}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => setPointModal(prev => ({...prev, t1Score: toggleScoreSign(prev.t1Score)}))}
                         className={`w-14 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t1Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
@@ -984,14 +981,13 @@ export default function CanastraApp() {
                     </div>
                   </div>
                   <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-2 pl-3 rounded-2xl flex items-center gap-2 border border-emerald-100 dark:border-emerald-900/30">
-                    <label htmlFor="t2-score" className="w-20 shrink-0 text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wide flex flex-col items-start gap-1">
-                      <span>Team 2</span>
-                      <span className="text-xs bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded text-emerald-800 dark:text-emerald-300">[{t2Initials}]</span>
+                    <label htmlFor="t2-score" className="w-24 shrink-0 text-lg leading-tight font-black text-emerald-600 dark:text-emerald-400">
+                      {t2Initials}
                     </label>
                     <div className="flex flex-1 min-w-0 gap-2">
                       <button
                         type="button"
-                        aria-label="Toggle negative for Team 2"
+                        aria-label={`Toggle negative for ${t2Initials}`}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => setPointModal(prev => ({...prev, t2Score: toggleScoreSign(prev.t2Score)}))}
                         className={`w-14 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t2Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
