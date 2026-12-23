@@ -446,7 +446,7 @@ export default function CanastraApp() {
           <table className="w-full text-left border-collapse min-w-[1040px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
-                <th className="p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
+                <th className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_-1px_0_0_#e5e7eb] dark:shadow-[inset_-1px_0_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Wins</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Win %</th>
                 <th className="p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Avg Spread</th>
@@ -460,8 +460,8 @@ export default function CanastraApp() {
             </thead>
             <tbody>
               {stats.map(s => (
-                <tr key={s.id} onClick={() => openPlayer(s.id)} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer">
-                  <td className="p-4">
+                <tr key={s.id} onClick={() => openPlayer(s.id)} className="group border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 group-active:bg-gray-100 dark:group-hover:bg-gray-800 dark:group-active:bg-gray-700 transition-colors shadow-[inset_-1px_0_0_#e5e7eb] dark:shadow-[inset_-1px_0_0_#4b5563] p-4">
                     <div className="font-bold dark:text-white flex items-center whitespace-nowrap">{s.name}<RankChange change={s.rankChange} /><ChevronRight size={16} className="ml-1 text-gray-300 dark:text-gray-500" /></div>
                     <div className="text-xs font-bold text-gray-400">{s.initials}</div>
                   </td>
