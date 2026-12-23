@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Home, Users, BarChart2, BookOpen, Play, Edit2, Trash2, Plus, 
-  ChevronLeft, ChevronRight, Check, Trophy, AlertCircle, X, Info, AlertTriangle
+  ChevronLeft, ChevronRight, Check, Trophy, AlertCircle, X, Info, AlertTriangle, WifiOff
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged 
 } from 'firebase/auth';
 import { 
-  getFirestore, collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, serverTimestamp 
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp 
 } from 'firebase/firestore';
 
 // Environment Variables
@@ -28,10 +29,24 @@ let app, auth, db;
 try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  try {
+    // Keep a copy of the data on the device so the app works offline;
+    // changes made offline are queued and synced when back online
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+  } catch (cacheError) {
+    console.warn("Offline cache unavailable, using online-only mode:", cacheError);
+    db = getFirestore(app);
+  }
 } catch (error) {
   console.error("Firebase initialization error:", error);
 }
+
+// Writes resolve only once the server confirms them, which never happens while
+// offline. The local cache updates the screen immediately, so don't wait.
+const saveInBackground = (promise, label) =>
+  promise.catch(err => console.error(label, err));
 
 // Data Paths
 const PLAYERS_PATH = `artifacts/${appId}/public/data/players`;
@@ -63,10 +78,11 @@ const getScoreStyles = (score) => {
   return { color: 'text-gray-900 dark:text-gray-100', bg: 'bg-gray-100 dark:bg-gray-800', handicap: 0 };
 };
 
-// Keeps a score entry to an optional leading minus sign followed by digits
+// Keeps a score entry to an optional leading minus sign followed by digits.
+// A minus typed anywhere counts (the caret can land before the "-" added by ±).
 const sanitizeScoreInput = (value) => {
   const s = String(value ?? '');
-  const isNegative = s.trimStart().startsWith('-');
+  const isNegative = s.includes('-');
   const digits = s.replace(/\D/g, '');
   return (isNegative ? '-' : '') + digits;
 };
@@ -148,6 +164,9 @@ export default function CanastraApp() {
     if (!auth) return;
     const initAuth = async () => {
       try {
+        // Reuse the saved sign-in (works offline); only sign in when there is none
+        await auth.authStateReady();
+        if (auth.currentUser) return;
         if (initialAuthToken) {
           await signInWithCustomToken(auth, initialAuthToken);
         } else {
@@ -163,7 +182,19 @@ export default function CanastraApp() {
       setUser(u);
       setAuthLoading(false);
     });
-    return () => unsubscribe();
+    // First launch without internet: sign in once the connection returns
+    window.addEventListener('online', initAuth);
+    return () => { unsubscribe(); window.removeEventListener('online', initAuth); };
+  }, []);
+
+  // Connection status, for the offline banner
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => { window.removeEventListener('online', goOnline); window.removeEventListener('offline', goOffline); };
   }, []);
 
   // Data Fetching
@@ -172,13 +203,14 @@ export default function CanastraApp() {
 
     // Listen to Players
     const unsubPlayers = onSnapshot(collection(db, PLAYERS_PATH), (snap) => {
-      const p = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const p = snap.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: 'estimate' }) }));
       setPlayers(p.sort((a, b) => a.name.localeCompare(b.name)));
     }, (err) => console.error("Players error:", err));
 
     // Listen to Games
     const unsubGames = onSnapshot(collection(db, GAMES_PATH), (snap) => {
-      const g = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      // 'estimate' fills in creation times for matches started offline
+      const g = snap.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: 'estimate' }) }));
       setGames(g.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)));
     }, (err) => console.error("Games error:", err));
 
@@ -228,33 +260,30 @@ export default function CanastraApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSavePlayer = async (e) => {
+  const handleSavePlayer = (e) => {
     e.preventDefault();
     if (!newPlayerName.trim() || !newPlayerInitials.trim() || !user) return;
     const data = {
       name: newPlayerName.trim(),
       initials: newPlayerInitials.trim().toUpperCase(),
     };
-    try {
-      if (editingPlayerId) {
-        await updateDoc(doc(db, PLAYERS_PATH, editingPlayerId), data);
-      } else {
-        await addDoc(collection(db, PLAYERS_PATH), { ...data, createdAt: serverTimestamp() });
-      }
-      resetPlayerForm();
-    } catch (err) { console.error("Error saving player:", err); }
+    saveInBackground(
+      editingPlayerId
+        ? updateDoc(doc(db, PLAYERS_PATH, editingPlayerId), data)
+        : addDoc(collection(db, PLAYERS_PATH), { ...data, createdAt: serverTimestamp() }),
+      "Error saving player:"
+    );
+    resetPlayerForm();
   };
 
   const countGamesWithPlayer = (playerId) =>
     games.filter(g => g.team1?.includes(playerId) || g.team2?.includes(playerId)).length;
 
-  const handleDeletePlayer = async () => {
+  const handleDeletePlayer = () => {
     if (!editingPlayerId || !user) return;
     if (countGamesWithPlayer(editingPlayerId) > 0) { setPlayerDeleteConfirm(false); return; }
-    try {
-      await deleteDoc(doc(db, PLAYERS_PATH, editingPlayerId));
-      resetPlayerForm();
-    } catch (err) { console.error("Error deleting player:", err); }
+    saveInBackground(deleteDoc(doc(db, PLAYERS_PATH, editingPlayerId)), "Error deleting player:");
+    resetPlayerForm();
   };
 
   const renderPlayers = () => {
@@ -520,13 +549,10 @@ export default function CanastraApp() {
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
   const renderGameRegister = () => {
-    const executeDelete = async (gameId) => {
+    const executeDelete = (gameId) => {
       if(!user) return;
-      try { 
-        await deleteDoc(doc(db, GAMES_PATH, gameId)); 
-        setDeleteConfirmId(null);
-      } 
-      catch (err) { console.error("Error deleting game:", err); }
+      saveInBackground(deleteDoc(doc(db, GAMES_PATH, gameId)), "Error deleting game:");
+      setDeleteConfirmId(null);
     };
 
     const handleResumeGame = (gameId) => {
@@ -630,23 +656,23 @@ export default function CanastraApp() {
 
     const isReady = isTeamsValid && setupState.d1 && setupState.d2 && availableD2.includes(setupState.d2);
 
-    const handleStart = async () => {
+    const handleStart = () => {
       if (!isReady || !user) return;
-      try {
-        const newGameData = {
-          team1: t1,
-          team2: t2,
-          d1: setupState.d1,
-          d2: setupState.d2,
-          rounds: [],
-          isCompleted: false,
-          createdAt: serverTimestamp()
-        };
-        const docRef = await addDoc(collection(db, GAMES_PATH), newGameData);
-        setActiveGameId(docRef.id);
-        setSetupState({ t1p1: '', t1p2: '', t2p1: '', t2p2: '', d1: '', d2: '' });
-        setView('active_game');
-      } catch (err) { console.error("Error starting game:", err); }
+      const newGameData = {
+        team1: t1,
+        team2: t2,
+        d1: setupState.d1,
+        d2: setupState.d2,
+        rounds: [],
+        isCompleted: false,
+        createdAt: serverTimestamp()
+      };
+      // Create the ID on the device so the match can start without a connection
+      const docRef = doc(collection(db, GAMES_PATH));
+      saveInBackground(setDoc(docRef, newGameData), "Error starting game:");
+      setActiveGameId(docRef.id);
+      setSetupState({ t1p1: '', t1p2: '', t2p1: '', t2p2: '', d1: '', d2: '' });
+      setView('active_game');
     };
 
     return (
@@ -764,7 +790,7 @@ export default function CanastraApp() {
     const t1Initials = getInitials(game.team1);
     const t2Initials = getInitials(game.team2);
 
-    const handleSavePoints = async () => {
+    const handleSavePoints = () => {
       // Parse integers
       const t1Pts = parseInt(pointModal.t1Score, 10) || 0;
       const t2Pts = parseInt(pointModal.t2Score, 10) || 0;
@@ -789,20 +815,18 @@ export default function CanastraApp() {
       const newT2Total = newRounds.reduce((s, r) => s + r.t2Score, 0);
       const newlyCompleted = newT1Total >= WIN_SCORE || newT2Total >= WIN_SCORE;
 
-      try {
-        await updateDoc(doc(db, GAMES_PATH, game.id), {
-          rounds: newRounds,
-          isCompleted: newlyCompleted
-        });
-        setPointModal({ open: false, roundIndex: -1, t1Score: '', t2Score: '' });
-      } catch (err) { console.error("Error saving points:", err); }
+      saveInBackground(updateDoc(doc(db, GAMES_PATH, game.id), {
+        rounds: newRounds,
+        isCompleted: newlyCompleted
+      }), "Error saving points:");
+      setPointModal({ open: false, roundIndex: -1, t1Score: '', t2Score: '' });
     };
 
     const t1Styles = getScoreStyles(t1Total);
     const t2Styles = getScoreStyles(t2Total);
 
     return (
-      <div className="flex flex-col h-[95dvh] bg-gray-50 dark:bg-gray-900">
+      <div className={`flex flex-col ${isOnline ? 'h-[95dvh]' : 'h-[calc(95dvh-2rem)]'} bg-gray-50 dark:bg-gray-900`}>
         {/* Top Navbar */}
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4 sticky top-0 z-10 flex justify-between items-center shadow-sm">
            <button onClick={() => setView('landing')} className="p-2 -ml-2 text-gray-600 dark:text-gray-300 active:scale-95 bg-gray-100 dark:bg-gray-700 rounded-full"><Home size={20} /></button>
@@ -975,6 +999,12 @@ export default function CanastraApp() {
 
   return (
     <div className="min-h-[100dvh] bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans selection:bg-blue-200">
+      {!isOnline && (
+        <div role="status" className="h-8 flex items-center justify-center gap-2 px-3 bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100 text-xs font-semibold">
+          <WifiOff size={14} className="shrink-0" />
+          <span>Offline: changes are saved and will sync later</span>
+        </div>
+      )}
       {view === 'landing' && renderLanding()}
       {view === 'players' && renderPlayers()}
       {view === 'dashboard' && renderDashboard()}
