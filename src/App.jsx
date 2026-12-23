@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Home, Users, BarChart2, BookOpen, Play, Edit2, Trash2, Plus, 
-  ChevronLeft, ChevronRight, Check, Trophy, AlertCircle, X, Info, AlertTriangle, WifiOff
+  Home, Play, Trash2, Plus, 
+  ChevronLeft, ChevronRight, Check, AlertCircle, X, Info, AlertTriangle, WifiOff
 } from 'lucide-react';
+import { ScorePad, DealCards, ScoreChart, GameLog, PlayerCard, Pen, RecordRound, WinningCard } from './CanastraIcons';
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged 
@@ -220,21 +221,21 @@ export default function CanastraApp() {
   const renderLanding = () => (
     <div className="flex flex-col items-center justify-center space-y-4 p-4 min-h-[80vh]">
       <div className="w-24 h-24 bg-blue-600 text-white rounded-full flex items-center justify-center mb-6 shadow-lg shadow-blue-200 dark:shadow-blue-900/50">
-        <Trophy size={48} />
+        <ScorePad size={48} />
       </div>
       <h1 className="text-3xl font-black text-gray-800 dark:text-gray-100 mb-8 text-center tracking-tight">Canastra Tracker</h1>
       
       <button onClick={() => setView('new_game')} className="w-full max-w-sm flex items-center p-4 bg-blue-600 text-white rounded-2xl shadow-md hover:bg-blue-700 transition-colors active:scale-95">
-        <Play className="mr-4" /> <span className="text-lg font-bold">Start New Match</span>
+        <DealCards className="mr-4" /> <span className="text-lg font-bold">Start New Match</span>
       </button>
       <button onClick={() => setView('dashboard')} className="w-full max-w-sm flex items-center p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors active:scale-95">
-        <BarChart2 className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Dashboard & Metrics</span>
+        <ScoreChart className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Dashboard & Metrics</span>
       </button>
       <button onClick={() => setView('game_register')} className="w-full max-w-sm flex items-center p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors active:scale-95">
-        <BookOpen className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Game Register</span>
+        <GameLog className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Game Register</span>
       </button>
       <button onClick={() => setView('players')} className="w-full max-w-sm flex items-center p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors active:scale-95">
-        <Users className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Player Register</span>
+        <PlayerCard className="mr-4 text-blue-500" /> <span className="text-lg font-semibold dark:text-gray-200">Player Register</span>
       </button>
     </div>
   );
@@ -302,7 +303,7 @@ export default function CanastraApp() {
       <form onSubmit={handleSavePlayer} className={`bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border mb-6 relative overflow-hidden ${isEditing ? 'border-blue-400 dark:border-blue-500' : 'border-gray-200 dark:border-gray-700'}`}>
         <h3 className="font-semibold mb-3 dark:text-white flex items-center">
           {isEditing
-            ? <><Edit2 size={18} className="mr-2 text-blue-500"/> Edit Player</>
+            ? <><Pen size={18} className="mr-2 text-blue-500"/> Edit Player</>
             : <><Plus size={18} className="mr-2 text-blue-500"/> Add New Player</>}
         </h3>
         <div className="space-y-3">
@@ -357,7 +358,7 @@ export default function CanastraApp() {
               <span className="font-semibold dark:text-white">{p.name}</span>
               <span className="flex items-center gap-3">
                 <span className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1 rounded-lg text-sm font-black tracking-widest">{p.initials}</span>
-                <Edit2 size={16} className={isSelected ? 'text-blue-500' : 'text-gray-300 dark:text-gray-500'} />
+                <Pen size={16} className={isSelected ? 'text-blue-500' : 'text-gray-300 dark:text-gray-500'} />
               </span>
             </button>
           );
@@ -591,7 +592,7 @@ export default function CanastraApp() {
                   {!isDeleting && (
                     <div className="flex space-x-2">
                       <button onClick={() => handleResumeGame(g.id)} className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl hover:bg-blue-100 transition-colors active:scale-95" title={isFinished ? "View/Edit" : "Resume"}>
-                        {isFinished ? <Edit2 size={18} /> : <Play size={18} />}
+                        {isFinished ? <Pen size={18} /> : <Play size={18} />}
                       </button>
                       <button onClick={() => setDeleteConfirmId(g.id)} className="p-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100 transition-colors active:scale-95" title="Delete">
                         <Trash2 size={18} />
@@ -626,7 +627,7 @@ export default function CanastraApp() {
           })}
           {games.length === 0 && (
             <div className="text-center py-10 bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700">
-              <BookOpen className="mx-auto text-gray-400 mb-3" size={32} />
+              <GameLog className="mx-auto text-gray-400 mb-3" size={32} />
               <p className="text-gray-500 font-medium">No games recorded yet.</p>
             </div>
           )}
@@ -865,7 +866,7 @@ export default function CanastraApp() {
         {/* Win Banner Overlay */}
         {isGameOver && (
           <div className="mx-4 p-5 mb-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl text-center shadow-lg flex flex-col items-center animate-slide-up max-w-2xl sm:mx-auto sm:w-full">
-             <Trophy size={40} className="mb-3 text-yellow-300 drop-shadow-md" fill="currentColor" />
+             <WinningCard size={40} className="mb-3 text-yellow-300 drop-shadow-md" />
              <h2 className="text-3xl font-black mb-2 tracking-tight">Canastra Match Over!</h2>
              <p className="text-xl font-bold mb-4 bg-white/20 px-4 py-1 rounded-lg">
                {t1Total > t2Total ? 'Team 1 Wins!' : t1Total < t2Total ? 'Team 2 Wins!' : 'It\'s a Tie!'}
@@ -897,7 +898,7 @@ export default function CanastraApp() {
                       <td className="py-4 px-2 font-bold text-gray-400 bg-gray-50/50 dark:bg-gray-800/50">{dInitials}</td>
                       <td className="py-4 px-2 font-mono font-bold text-base dark:text-white">{r.t1Score}</td>
                       <td className="py-4 px-2 font-mono font-bold text-base dark:text-white">{r.t2Score}</td>
-                      <td className="py-4 px-2 text-gray-300 dark:text-gray-500"><Edit2 size={16} /></td>
+                      <td className="py-4 px-2 text-gray-300 dark:text-gray-500"><Pen size={16} /></td>
                     </tr>
                   );
                 })}
@@ -916,7 +917,7 @@ export default function CanastraApp() {
                onClick={() => setPointModal({ open: true, roundIndex: -1, t1Score: '', t2Score: '' })}
                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-xl p-5 rounded-2xl shadow-xl shadow-blue-200 dark:shadow-none flex items-center justify-center transition-all active:scale-95"
              >
-               <Plus className="mr-2" size={24} /> Record Round {currentRoundNum}
+               <RecordRound className="mr-2" size={24} /> Record Round {currentRoundNum}
              </button>
           </div>
         )}
