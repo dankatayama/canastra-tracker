@@ -770,6 +770,27 @@ export default function CanastraApp() {
 
   const [pointModal, setPointModal] = useState({ open: false, roundIndex: -1, t1Score: '', t2Score: '' });
 
+  // Keep the score sheet inside the area the on-screen keyboard leaves visible.
+  // iOS shrinks/pans the visual viewport without resizing the page.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!pointModal.open || !vv) return;
+    const root = document.documentElement;
+    const sync = () => {
+      root.style.setProperty('--visible-top', `${vv.offsetTop}px`);
+      root.style.setProperty('--visible-height', `${vv.height}px`);
+    };
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+      root.style.removeProperty('--visible-top');
+      root.style.removeProperty('--visible-height');
+    };
+  }, [pointModal.open]);
+
   const renderActiveGame = () => {
     const game = games.find(g => g.id === activeGameId);
     if (!game) return <div className="p-4 text-center text-gray-500">Loading game data...</div>;
@@ -924,71 +945,77 @@ export default function CanastraApp() {
 
         {/* Point Entry Modal */}
         {pointModal.open && (
-          <div className="fixed inset-0 z-50 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm flex flex-col justify-end sm:justify-center items-center p-0 sm:p-4">
-             <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-t-[32px] sm:rounded-[32px] p-6 pb-10 sm:pb-6 shadow-2xl animate-slide-up border border-gray-100 dark:border-gray-700">
-                <div className="flex justify-between items-center mb-8">
-                   <h3 className="text-2xl font-black dark:text-white tracking-tight">
+          <div className="fixed inset-0 z-50 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm">
+            {/* Anchored to the top on phones so the keyboard never covers it */}
+            <div
+              style={{ top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100%)' }}
+              className="absolute inset-x-0 flex flex-col justify-start sm:justify-center items-center p-2 sm:p-4"
+            >
+             <div className="bg-white dark:bg-gray-800 w-full max-w-md max-h-full overflow-y-auto rounded-3xl p-4 sm:p-6 shadow-2xl animate-slide-up border border-gray-100 dark:border-gray-700">
+                <div className="flex justify-between items-center mb-3">
+                   <h3 className="text-xl font-black dark:text-white tracking-tight">
                      {pointModal.roundIndex === -1 ? `Round ${currentRoundNum} Points` : `Edit Round ${pointModal.roundIndex + 1}`}
                    </h3>
-                   <button onClick={() => setPointModal({...pointModal, open: false})} className="p-2 bg-gray-100 dark:bg-gray-700 rounded-full active:scale-95"><X size={24} className="dark:text-white" /></button>
+                   <button onClick={() => setPointModal({...pointModal, open: false})} aria-label="Close" className="p-2 bg-gray-100 dark:bg-gray-700 rounded-full active:scale-95"><X size={24} className="dark:text-white" /></button>
                 </div>
                 
-                <div className="space-y-6 mb-8">
-                  <div className="bg-blue-50/50 dark:bg-blue-900/10 p-4 rounded-2xl border border-blue-100 dark:border-blue-900/30">
-                    <label className="block text-sm font-black text-blue-600 dark:text-blue-400 mb-2 uppercase tracking-wide flex justify-between items-center">
+                <div className="space-y-3 mb-3">
+                  <div className="bg-blue-50/50 dark:bg-blue-900/10 p-2 pl-3 rounded-2xl flex items-center gap-2 border border-blue-100 dark:border-blue-900/30">
+                    <label htmlFor="t1-score" className="w-20 shrink-0 text-sm font-black text-blue-600 dark:text-blue-400 uppercase tracking-wide flex flex-col items-start gap-1">
                       <span>Team 1</span>
                       <span className="text-xs bg-blue-100 dark:bg-blue-900/50 px-2 py-1 rounded text-blue-800 dark:text-blue-300">[{t1Initials}]</span>
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-1 min-w-0 gap-2">
                       <button
                         type="button"
                         aria-label="Toggle negative for Team 1"
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => setPointModal(prev => ({...prev, t1Score: toggleScoreSign(prev.t1Score)}))}
-                        className={`w-16 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t1Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
+                        className={`w-14 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t1Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
                       >
                         ±
                       </button>
                       <input
-                        type="text" inputMode="numeric" autoComplete="off"
+                        id="t1-score" type="text" inputMode="numeric" autoComplete="off"
                         value={pointModal.t1Score} onChange={e => setPointModal({...pointModal, t1Score: sanitizeScoreInput(e.target.value)})}
-                        className="w-full min-w-0 text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-blue-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
+                        className="w-full min-w-0 text-3xl px-2 py-3 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-blue-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
                         placeholder="0" autoFocus
                       />
                     </div>
                   </div>
-                  <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-4 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
-                    <label className="block text-sm font-black text-emerald-600 dark:text-emerald-400 mb-2 uppercase tracking-wide flex justify-between items-center">
+                  <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-2 pl-3 rounded-2xl flex items-center gap-2 border border-emerald-100 dark:border-emerald-900/30">
+                    <label htmlFor="t2-score" className="w-20 shrink-0 text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wide flex flex-col items-start gap-1">
                       <span>Team 2</span>
                       <span className="text-xs bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded text-emerald-800 dark:text-emerald-300">[{t2Initials}]</span>
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-1 min-w-0 gap-2">
                       <button
                         type="button"
                         aria-label="Toggle negative for Team 2"
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => setPointModal(prev => ({...prev, t2Score: toggleScoreSign(prev.t2Score)}))}
-                        className={`w-16 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t2Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
+                        className={`w-14 shrink-0 text-3xl font-black rounded-xl transition-all active:scale-95 shadow-sm ${String(pointModal.t2Score).startsWith('-') ? 'bg-red-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-300'}`}
                       >
                         ±
                       </button>
                       <input
-                        type="text" inputMode="numeric" autoComplete="off"
+                        id="t2-score" type="text" inputMode="numeric" autoComplete="off"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSavePoints();
                         }}
                         value={pointModal.t2Score} onChange={e => setPointModal({...pointModal, t2Score: sanitizeScoreInput(e.target.value)})}
-                        className="w-full min-w-0 text-4xl p-4 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
+                        className="w-full min-w-0 text-3xl px-2 py-3 font-mono font-black bg-white dark:bg-gray-900 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none dark:text-white transition-all text-center shadow-inner"
                         placeholder="0"
                       />
                     </div>
                   </div>
                 </div>
 
-                <button onClick={handleSavePoints} className="w-full bg-blue-600 text-white font-black text-xl p-5 rounded-2xl shadow-lg shadow-blue-200 dark:shadow-none hover:bg-blue-700 flex justify-center items-center active:scale-95 transition-all">
+                <button onClick={handleSavePoints} className="w-full bg-blue-600 text-white font-black text-xl p-4 rounded-2xl shadow-lg shadow-blue-200 dark:shadow-none hover:bg-blue-700 flex justify-center items-center active:scale-95 transition-all">
                   <Check className="mr-2" size={24} /> Save Points
                 </button>
              </div>
+            </div>
           </div>
         )}
 
