@@ -109,8 +109,10 @@ const isFinishedGame = (g) => {
 // partners gain or lose the same amount. Everyone starts at ELO_START.
 const ELO_START = 1000;
 const ELO_K = 32;
-const getEloRatings = (games) => {
+// Returns the current ratings and what each match gave team 1 (team 2 got the opposite).
+const getElo = (games) => {
   const ratings = {};
+  const team1Changes = {};
   const of = (id) => ratings[id] ?? ELO_START;
   const teamElo = (ids) => ids.reduce((s, id) => s + of(id), 0) / ids.length;
   // games are sorted newest first; ratings build up from the oldest
@@ -119,10 +121,11 @@ const getEloRatings = (games) => {
     const expected = 1 / (1 + 10 ** ((teamElo(g.team2) - teamElo(g.team1)) / 400));
     const actual = t1 === t2 ? 0.5 : t1 > t2 ? 1 : 0;
     const change = ELO_K * (actual - expected);
+    team1Changes[g.id] = change;
     g.team1.forEach(id => { ratings[id] = of(id) + change; });
     g.team2.forEach(id => { ratings[id] = of(id) - change; });
   });
-  return ratings;
+  return { ratings, team1Changes };
 };
 
 // Which team reached a score first (1 or 2). If both pass it in the same
@@ -163,6 +166,8 @@ const getPlayerResults = (games, playerId) => {
     const other = isT1 ? t2 : t1;
     results.push({
       gameId: g.id,
+      playedAt: g.createdAt,
+      isTeam1: !!isT1,
       won: own > other,
       points: own,
       spread: own - other,
@@ -224,7 +229,7 @@ const compareRank = (a, b) =>
 
 // Everything the ranking needs, for every player
 const getStandings = (games, players) => {
-  const ratings = getEloRatings(games);
+  const { ratings } = getElo(games);
   return players.map(p => {
     const results = getPlayerResults(games, p.id);
     return { ...p, results, ...summarizeResults(results), elo: Math.round(ratings[p.id] ?? ELO_START) };
@@ -259,6 +264,8 @@ const formatSpread = (n) => {
   const v = Math.round(n);
   return v > 0 ? `+${v}` : `${v}`;
 };
+
+const formatEloChange = (n) => (n > 0 ? '+' : '') + n.toFixed(1);
 
 const spreadColor = (n) => {
   const v = Math.round(n);
@@ -575,6 +582,8 @@ export default function CanastraApp() {
 
     const results = getPlayerResults(games, player.id);
     const summary = summarizeResults(results);
+    const { team1Changes } = getElo(games);
+    const initialsOf = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
 
     const buildRows = (key) => {
       const map = {};
@@ -672,6 +681,48 @@ export default function CanastraApp() {
 
         {renderRelationTable('Adversaries', 'Record and average point spread when playing against each player', buildRows('opponentIds'))}
         {renderRelationTable('Partners', 'Record and average point spread when teamed with each player', buildRows('teammateIds'))}
+
+        <div className="mb-6">
+          <h3 className="font-black text-lg dark:text-white px-1">Match History</h3>
+          <p className="text-xs text-gray-400 mb-2 px-1">Newest first, with the Elo points each match added or took away</p>
+          <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 text-xs uppercase tracking-wide whitespace-nowrap text-gray-500 dark:text-gray-300">
+                  <th className="pl-3 pr-2 py-3 font-bold">Date</th>
+                  <th className="px-2 py-3 font-bold">Match</th>
+                  <th className="px-2 py-3 font-bold text-center">Elo</th>
+                  <th className="px-2 py-3 font-bold text-center">Spread</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map(m => {
+                  const eloChange = (m.isTeam1 ? 1 : -1) * (team1Changes[m.gameId] || 0);
+                  return (
+                    <tr key={m.gameId} className="border-b border-gray-100 dark:border-gray-700 last:border-0">
+                      <td className="pl-3 pr-2 py-3 whitespace-nowrap">
+                        <div className="font-bold dark:text-white">{m.playedAt?.toDate().toLocaleDateString([], { month: 'short', day: 'numeric' })}</div>
+                        <div className="text-xs text-gray-400">{m.playedAt?.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                      </td>
+                      <td className="px-2 py-3">
+                        <div className="font-bold dark:text-white">with {initialsOf(m.teammateIds)}</div>
+                        <div className="text-xs text-gray-400">vs {initialsOf(m.opponentIds)}</div>
+                      </td>
+                      <td className={`px-2 py-3 text-center font-mono font-bold ${eloChange > 0 ? 'text-green-600 dark:text-green-400' : eloChange < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{formatEloChange(eloChange)}</td>
+                      <td className="px-2 py-3 text-center">
+                        <div className={`font-mono font-bold ${spreadColor(m.spread)}`}>{formatSpread(m.spread)}</div>
+                        <div className="text-xs text-gray-400 whitespace-nowrap">{m.points}-{m.conceded}</div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {results.length === 0 && (
+                  <tr><td colSpan="4" className="p-6 text-center text-gray-500">No finished matches yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     );
   };
