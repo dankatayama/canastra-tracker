@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth';
 import { 
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp 
+  collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp, Timestamp
 } from 'firebase/firestore';
 
 // Environment Variables
@@ -870,9 +870,13 @@ export default function CanastraApp() {
           r: currentRoundNum, 
           dealerId: currentDealerId, 
           t1Score: t1Pts, 
-          t2Score: t2Pts 
+          t2Score: t2Pts,
+          // Device clock: Firestore doesn't allow serverTimestamp() inside arrays,
+          // and this also gives the right time for rounds logged offline
+          loggedAt: Timestamp.now()
         });
       } else {
+        // Correcting a score keeps the original loggedAt
         newRounds[pointModal.roundIndex] = {
           ...newRounds[pointModal.roundIndex],
           t1Score: t1Pts,
