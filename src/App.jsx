@@ -4,13 +4,14 @@ import {
   ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Minus, Check, AlertCircle, X, Info, AlertTriangle, WifiOff
 } from 'lucide-react';
 import { ScorePad, DealCards, ScoreChart, GameLog, PlayerCard, Pen, RecordRound, WinningCard } from './CanastraIcons';
+import { getPendingBackfill } from './backfillRoundTimes';
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged 
 } from 'firebase/auth';
 import { 
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp, Timestamp
+  collection, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc, serverTimestamp, Timestamp, writeBatch
 } from 'firebase/firestore';
 
 // Environment Variables
@@ -596,7 +597,22 @@ export default function CanastraApp() {
 
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
+  const [backfillOpen, setBackfillOpen] = useState(false);
+
   const renderGameRegister = () => {
+    const pendingBackfill = getPendingBackfill(games);
+    const runBackfill = () => {
+      if (!user) return;
+      // One batch: either every match gets its times or none does
+      const batch = writeBatch(db);
+      pendingBackfill.forEach(({ game, times }) => {
+        batch.update(doc(db, GAMES_PATH, game.id), {
+          rounds: game.rounds.map((r, i) => ({ ...r, loggedAt: Timestamp.fromDate(times[i]), loggedAtEstimated: true }))
+        });
+      });
+      saveInBackground(batch.commit(), "Error adding round times:");
+      setBackfillOpen(false);
+    };
     const executeDelete = (gameId) => {
       if(!user) return;
       saveInBackground(deleteDoc(doc(db, GAMES_PATH, gameId)), "Error deleting game:");
@@ -616,6 +632,31 @@ export default function CanastraApp() {
           <button onClick={() => setView('landing')} className="p-2 mr-2 bg-gray-100 dark:bg-gray-800 rounded-full active:scale-95"><ChevronLeft /></button>
           <h2 className="text-2xl font-bold dark:text-white">Game Register</h2>
         </div>
+
+        {pendingBackfill.length > 0 && (
+          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 mb-4 text-sm text-gray-700 dark:text-gray-200">
+            <p className="font-bold mb-1">Add estimated times to past rounds</p>
+            <p className="mb-3">{pendingBackfill.length} matches, {pendingBackfill.reduce((n, p) => n + p.times.length, 0)} rounds. Scores don't change.</p>
+            {backfillOpen && (
+              <ul className="space-y-2 mb-3">
+                {pendingBackfill.map(({ game, times }) => (
+                  <li key={game.id}>
+                    <span className="font-bold">{game.createdAt.toDate().toLocaleDateString()} {getInitials(game.team1)} vs {getInitials(game.team2)}</span><br />
+                    {times.map(t => t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })).join(', ')}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {backfillOpen ? (
+              <div className="flex gap-3">
+                <button onClick={() => setBackfillOpen(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl font-semibold active:scale-95">Cancel</button>
+                <button onClick={runBackfill} disabled={!isOnline} className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold active:scale-95 disabled:opacity-50">Add times</button>
+              </div>
+            ) : (
+              <button onClick={() => setBackfillOpen(true)} className="w-full px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold active:scale-95">Review times</button>
+            )}
+          </div>
+        )}
 
         <div className="space-y-4">
           {games.map(g => {
