@@ -260,6 +260,20 @@ const RankChange = ({ change }) => {
   return <Minus size={16} strokeWidth={3} role="img" aria-label="Same rank" className="ml-1.5 shrink-0" />;
 };
 
+// Every possible pair of partners with the finished matches they played
+// together, fewest first
+const getTeamCombinations = (games, players) => {
+  const key = (ids) => [...ids].sort().join('|');
+  const counts = {};
+  games.filter(isFinishedGame).forEach(g => [g.team1, g.team2].forEach(team => {
+    counts[key(team)] = (counts[key(team)] || 0) + 1;
+  }));
+  const sorted = [...players].sort((a, b) => a.name.localeCompare(b.name));
+  return sorted
+    .flatMap((a, i) => sorted.slice(i + 1).map(b => ({ a, b, matches: counts[key([a.id, b.id])] || 0 })))
+    .sort((x, y) => x.matches - y.matches);
+};
+
 const formatSpread = (n) => {
   const v = Math.round(n);
   return v > 0 ? `+${v}` : `${v}`;
@@ -894,6 +908,7 @@ export default function CanastraApp() {
   };
 
   const [setupState, setSetupState] = useState({ t1p1: '', t1p2: '', t2p1: '', t2p2: '', d1: '', d2: '' });
+  const [combinationsOpen, setCombinationsOpen] = useState(false);
 
   const renderNewGame = () => {
     const handleSetupChange = (field, val) => setSetupState(prev => ({ ...prev, [field]: val }));
@@ -949,6 +964,47 @@ export default function CanastraApp() {
           </div>
         ) : (
           <div className="space-y-5">
+            <button onClick={() => setCombinationsOpen(true)} className="w-full flex items-center p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm active:scale-95 transition-all">
+              <PlayerCard className="mr-3 text-blue-500 shrink-0" />
+              <span className="font-bold dark:text-gray-200">Team Combinations</span>
+              <ChevronRight size={20} className="ml-auto text-gray-300 dark:text-gray-500" />
+            </button>
+
+            {combinationsOpen && (
+              <div style={{ margin: 0 }} className="fixed inset-0 z-50 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCombinationsOpen(false)}>
+                <div role="dialog" aria-label="Team combinations" onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl">
+                  <div className="flex items-start justify-between gap-3 p-4">
+                    <div>
+                      <h3 className="text-xl font-black dark:text-white">Team Combinations</h3>
+                      <p className="text-xs text-gray-400 mt-1">Finished matches each pair has played together, fewest first</p>
+                    </div>
+                    <button onClick={() => setCombinationsOpen(false)} aria-label="Close" className="p-2 bg-gray-100 dark:bg-gray-700 rounded-full active:scale-95"><X size={24} className="text-gray-600 dark:text-gray-300" /></button>
+                  </div>
+                  <div className="overflow-y-auto overscroll-contain">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                          <th className="sticky top-0 bg-gray-50 dark:bg-gray-700 px-4 py-3 font-bold">Team</th>
+                          <th className="sticky top-0 bg-gray-50 dark:bg-gray-700 px-4 py-3 font-bold text-center">Matches</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {getTeamCombinations(games, players).map(({ a, b, matches }) => (
+                          <tr key={`${a.id}|${b.id}`} className="border-b border-gray-100 dark:border-gray-700 last:border-0">
+                            <td className="px-4 py-2.5">
+                              <div className="font-bold dark:text-white">{a.name} & {b.name}</div>
+                              <div className="text-xs font-bold text-gray-400">{a.initials} & {b.initials}</div>
+                            </td>
+                            <td className="px-4 py-2.5 text-center font-mono font-bold text-lg text-blue-600 dark:text-blue-400">{matches}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Team 1 Setup */}
             <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm">
               <h3 className="font-black text-lg mb-4 text-blue-600 dark:text-blue-400">Team 1</h3>
