@@ -105,6 +105,51 @@ const isFinishedGame = (g) => {
   return t1 >= WIN_SCORE || t2 >= WIN_SCORE || !!g.isCompleted;
 };
 
+// Elo rating per player. Team strength is the average of both partners, and
+// partners gain or lose the same amount. Everyone starts at ELO_START.
+const ELO_START = 1000;
+const ELO_K = 32;
+const getEloRatings = (games) => {
+  const ratings = {};
+  const of = (id) => ratings[id] ?? ELO_START;
+  const teamElo = (ids) => ids.reduce((s, id) => s + of(id), 0) / ids.length;
+  // games are sorted newest first; ratings build up from the oldest
+  games.filter(isFinishedGame).reverse().forEach(g => {
+    const { t1, t2 } = getGameTotals(g);
+    const expected = 1 / (1 + 10 ** ((teamElo(g.team2) - teamElo(g.team1)) / 400));
+    const actual = t1 === t2 ? 0.5 : t1 > t2 ? 1 : 0;
+    const change = ELO_K * (actual - expected);
+    g.team1.forEach(id => { ratings[id] = of(id) + change; });
+    g.team2.forEach(id => { ratings[id] = of(id) - change; });
+  });
+  return ratings;
+};
+
+// Which team reached a score first (1 or 2). If both pass it in the same
+// round, the higher total counts; null if nobody did or they were level.
+const firstTeamTo = (g, target) => {
+  let t1 = 0, t2 = 0;
+  for (const r of g.rounds || []) {
+    t1 += r.t1Score || 0;
+    t2 += r.t2Score || 0;
+    if (t1 >= target || t2 >= target) return t1 === t2 ? null : t1 > t2 ? 1 : 2;
+  }
+  return null;
+};
+const COMEBACK_SCORE = 3000; // opponents got here first
+const CLOSING_SCORE = 3500;  // own team got here first
+const BIG_ROUND = 1000;
+
+// Minutes each round took, from the times rounds were logged. Rounds without
+// a time are skipped, and so are long gaps, which are breaks rather than play.
+const BREAK_MINUTES = 45;
+const getRoundMinutes = (g) => (g.rounds || []).flatMap((r, i) => {
+  const from = i === 0 ? g.createdAt : g.rounds[i - 1].loggedAt;
+  if (!r.loggedAt || !from) return [];
+  const minutes = (r.loggedAt.toMillis() - from.toMillis()) / 60000;
+  return minutes >= 0 && minutes <= BREAK_MINUTES ? [minutes] : [];
+});
+
 // A player's finished matches, most recent first (games are already sorted newest first)
 const getPlayerResults = (games, playerId) => {
   const results = [];
@@ -121,7 +166,12 @@ const getPlayerResults = (games, playerId) => {
       won: own > other,
       points: own,
       spread: own - other,
+      conceded: other,
       rounds: g.rounds?.length || 0,
+      roundScores: (g.rounds || []).map(r => (isT1 ? r.t1Score : r.t2Score) || 0),
+      roundMinutes: getRoundMinutes(g),
+      trailed: firstTeamTo(g, COMEBACK_SCORE) === (isT1 ? 2 : 1),
+      ledLate: firstTeamTo(g, CLOSING_SCORE) === (isT1 ? 1 : 2),
       teammateIds: (isT1 ? g.team1 : g.team2).filter(id => id !== playerId),
       opponentIds: isT1 ? g.team2 : g.team1,
     });
@@ -136,6 +186,12 @@ const summarizeResults = (results) => {
   const totalPoints = results.reduce((s, r) => s + r.points, 0);
   const totalRounds = results.reduce((s, r) => s + r.rounds, 0);
   const spreadSum = results.reduce((s, r) => s + r.spread, 0);
+  const conceded = results.reduce((s, r) => s + r.conceded, 0);
+  const roundScores = results.flatMap(r => r.roundScores);
+  const roundMinutes = results.flatMap(r => r.roundMinutes);
+  const trailed = results.filter(r => r.trailed);
+  const ledLate = results.filter(r => r.ledLate);
+  const share = (n, total) => total > 0 ? `${Math.round((n / total) * 100)}%` : '-';
   return {
     matches,
     wins,
@@ -146,21 +202,41 @@ const summarizeResults = (results) => {
     ptsPerGame: matches > 0 ? (totalPoints / matches).toFixed(1) : '0',
     ptsPerRound: totalRounds > 0 ? (totalPoints / totalRounds).toFixed(1) : '0',
     roundsPerGame: matches > 0 ? (totalRounds / matches).toFixed(1) : '0',
+    concededPerRound: totalRounds > 0 ? (conceded / totalRounds).toFixed(1) : '0',
+    minutesPerRound: roundMinutes.length > 0 ? (roundMinutes.reduce((s, m) => s + m, 0) / roundMinutes.length).toFixed(1) : '-',
+    comebacks: trailed.filter(r => r.won).length,
+    comebackChances: trailed.length,
+    comebackRate: share(trailed.filter(r => r.won).length, trailed.length),
+    closed: ledLate.filter(r => r.won).length,
+    closingChances: ledLate.length,
+    closingRate: share(ledLate.filter(r => r.won).length, ledLate.length),
+    bigRounds: share(roundScores.filter(p => p >= BIG_ROUND).length, roundScores.length),
+    negativeRounds: share(roundScores.filter(p => p < 0).length, roundScores.length),
   };
 };
 
-// Ranking order: win %, then average spread. Players without matches go last.
+// Ranking order: Elo, then win %, then average spread. Players without matches go last.
 const compareRank = (a, b) =>
   (b.matches > 0) - (a.matches > 0) ||
+  b.elo - a.elo ||
   b.winPct - a.winPct ||
   Math.round(b.avgSpread) - Math.round(a.avgSpread);
+
+// Everything the ranking needs, for every player
+const getStandings = (games, players) => {
+  const ratings = getEloRatings(games);
+  return players.map(p => {
+    const results = getPlayerResults(games, p.id);
+    return { ...p, results, ...summarizeResults(results), elo: Math.round(ratings[p.id] ?? ELO_START) };
+  });
+};
 
 // How each player's rank moved with the last finished match:
 // positive = climbed, negative = dropped, 0 = same (or no earlier rank to compare)
 const getRankChanges = (games, players) => {
   const lastGame = games.find(isFinishedGame);
   const rank = (list) => {
-    const rows = players.map(p => ({ id: p.id, ...summarizeResults(getPlayerResults(list, p.id)) }));
+    const rows = getStandings(list, players);
     return Object.fromEntries(rows.map(row => [row.id, {
       matches: row.matches,
       place: rows.filter(other => compareRank(other, row) < 0).length + 1,
@@ -428,10 +504,7 @@ export default function CanastraApp() {
   const renderDashboard = () => {
     // Calculate metrics in-memory
     const rankChanges = getRankChanges(games, players);
-    const stats = players.map(p => {
-      const results = getPlayerResults(games, p.id);
-      return { ...p, results, ...summarizeResults(results), rankChange: rankChanges[p.id] };
-    }).sort((a, b) => compareRank(a, b) || a.name.localeCompare(b.name));
+    const stats = getStandings(games, players).map(s => ({ ...s, rankChange: rankChanges[s.id] })).sort((a, b) => compareRank(a, b) || a.name.localeCompare(b.name));
 
     const openPlayer = (id) => { setStatsPlayerId(id); setView('player_details'); window.scrollTo(0, 0); };
 
@@ -443,10 +516,11 @@ export default function CanastraApp() {
         </div>
 
         <div className="overflow-auto max-h-[max(18rem,calc(100dvh-12rem))] bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <table className="w-full text-left border-collapse min-w-[1040px]">
+          <table className="w-full text-left border-collapse min-w-[1120px]">
             <thead>
               <tr>
                 <th className="sticky top-0 left-0 z-20 bg-gray-50 dark:bg-gray-700 shadow-[inset_-1px_-1px_0_#e5e7eb] dark:shadow-[inset_-1px_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
+                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Elo</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Win %</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Avg Spread</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Total Pts</th>
@@ -465,6 +539,7 @@ export default function CanastraApp() {
                     <div className="font-bold dark:text-white flex items-center whitespace-nowrap">{s.name}<RankChange change={s.rankChange} /><ChevronRight size={16} className="ml-1 text-gray-300 dark:text-gray-500" /></div>
                     <div className="text-xs font-bold text-gray-400">{s.initials}</div>
                   </td>
+                  <td className="p-4 text-center font-mono font-black text-lg dark:text-white">{s.matches > 0 ? s.elo : '-'}</td>
                   <td className="p-4 text-center font-medium dark:text-gray-300">{s.winPct}%</td>
                   <td className={`p-4 text-center font-mono font-bold ${spreadColor(s.avgSpread)}`}>{formatSpread(s.avgSpread)}</td>
                   <td className="p-4 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{s.totalPoints}</td>
@@ -477,12 +552,12 @@ export default function CanastraApp() {
                 </tr>
               ))}
               {stats.length === 0 && (
-                <tr><td colSpan="10" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
+                <tr><td colSpan="11" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-        {stats.length > 0 && <p className="text-xs text-gray-400 mt-3 px-1">Ranked by win %, then average spread. Arrows show how the last finished match changed each rank. Tap a player for adversaries and partners. Last 5 shows the most recent match on the left.</p>}
+        {stats.length > 0 && <p className="text-xs text-gray-400 mt-3 px-1">Ranked by Elo: everyone starts at 1000, and beating a stronger team earns more. Arrows show how the last finished match changed each rank. Tap a player for adversaries and partners. Last 5 shows the most recent match on the left.</p>}
       </div>
     );
   };
@@ -581,11 +656,18 @@ export default function CanastraApp() {
             <div><div className="text-xs font-bold text-gray-400 uppercase">Avg Spread</div><div className={`text-xl font-black font-mono ${spreadColor(summary.avgSpread)}`}>{formatSpread(summary.avgSpread)}</div></div>
             <div><div className="text-xs font-bold text-gray-400 uppercase">Pts/Game</div><div className="text-xl font-black dark:text-white">{summary.ptsPerGame}</div></div>
             <div><div className="text-xs font-bold text-gray-400 uppercase">Rounds/Game</div><div className="text-xl font-black dark:text-white">{summary.roundsPerGame}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Conceded/Rd</div><div className="text-xl font-black dark:text-white">{summary.concededPerRound}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Min/Round</div><div className="text-xl font-black dark:text-white">{summary.minutesPerRound}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Big Rounds</div><div className="text-xl font-black dark:text-white">{summary.bigRounds}</div><div className="text-xs text-gray-400">1,000+ pts</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Comebacks</div><div className="text-xl font-black dark:text-white">{summary.comebackRate}</div><div className="text-xs text-gray-400">{summary.comebacks} of {summary.comebackChances}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Closing</div><div className="text-xl font-black dark:text-white">{summary.closingRate}</div><div className="text-xs text-gray-400">{summary.closed} of {summary.closingChances}</div></div>
+            <div><div className="text-xs font-bold text-gray-400 uppercase">Negative Rds</div><div className="text-xl font-black dark:text-white">{summary.negativeRounds}</div><div className="text-xs text-gray-400">below 0 pts</div></div>
           </div>
           <div className="flex items-center justify-center gap-3">
             <span className="text-xs font-bold text-gray-400 uppercase">Last 5</span>
             <FormCircles results={results} />
           </div>
+          <p className="text-xs text-gray-400 mt-4 text-center">Comebacks: matches won after the other team reached 3,000 first. Closing: matches won after your team reached 3,500 first. Min/Round leaves out breaks over 45 minutes.</p>
         </div>
 
         {renderRelationTable('Adversaries', 'Record and average point spread when playing against each player', buildRows('opponentIds'))}
