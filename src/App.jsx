@@ -921,21 +921,21 @@ export default function CanastraApp() {
 
     const availableD1 = isTeamsValid ? allSelectedPlayers : [];
     
-    let availableD2 = [];
-    if (setupState.d1) {
-       const d1InT1 = t1.includes(setupState.d1);
-       availableD2 = d1InT1 ? t2 : t1; // D2 MUST be from opposing team
-    }
+    // Dealers default to the first player of each team. A dealer picked by hand
+    // is kept for as long as it still fits the selected teams.
+    const d1 = availableD1.includes(setupState.d1) ? setupState.d1 : availableD1[0] || '';
+    const availableD2 = !d1 ? [] : t1.includes(d1) ? t2 : t1; // D2 MUST be from opposing team
+    const d2 = availableD2.includes(setupState.d2) ? setupState.d2 : availableD2[0] || '';
 
-    const isReady = isTeamsValid && setupState.d1 && setupState.d2 && availableD2.includes(setupState.d2);
+    const isReady = isTeamsValid && d1 && d2;
 
     const handleStart = () => {
       if (!isReady || !user) return;
       const newGameData = {
         team1: t1,
         team2: t2,
-        d1: setupState.d1,
-        d2: setupState.d2,
+        d1,
+        d2,
         rounds: [],
         isCompleted: false,
         createdAt: serverTimestamp()
@@ -1042,21 +1042,19 @@ export default function CanastraApp() {
                 <div className="space-y-4">
                   <div>
                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Round 1 Dealer</label>
-                    <select value={setupState.d1} onChange={(e) => handleSetupChange('d1', e.target.value)} className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none font-medium">
-                      <option value="">Select Round 1 Dealer</option>
+                    <select value={d1} onChange={(e) => handleSetupChange('d1', e.target.value)} className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none font-medium">
                       {availableD1.map(pid => {
                         const p = players.find(x => x.id === pid);
                         return <option key={pid} value={pid}>{p?.name}</option>;
                       })}
                     </select>
                   </div>
-                  {setupState.d1 && (
+                  {d1 && (
                     <div className="animate-slide-up">
                       <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2 flex items-center">
                         Round 2 Dealer <Info size={14} className="ml-1 text-gray-400" title="Must be from opposing team" />
                       </label>
-                      <select value={setupState.d2} onChange={(e) => handleSetupChange('d2', e.target.value)} className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none font-medium">
-                        <option value="">Select Round 2 Dealer</option>
+                      <select value={d2} onChange={(e) => handleSetupChange('d2', e.target.value)} className="w-full p-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none font-medium">
                         {availableD2.map(pid => {
                           const p = players.find(x => x.id === pid);
                           return <option key={pid} value={pid}>{p?.name}</option>;
