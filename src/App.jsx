@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Home, Play, Trash2, Plus, 
   ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Minus, Check, AlertCircle, X, Info, AlertTriangle, WifiOff
@@ -297,6 +297,8 @@ export default function CanastraApp() {
   const [players, setPlayers] = useState([]);
   const [games, setGames] = useState([]);
   const [activeGameId, setActiveGameId] = useState(null);
+  const [viewedGameId, setViewedGameId] = useState(null);
+  const listScroll = useRef(0);
 
   // Authentication Setup
   useEffect(() => {
@@ -730,15 +732,11 @@ export default function CanastraApp() {
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
   const renderGameRegister = () => {
-    const executeDelete = (gameId) => {
-      if(!user) return;
-      saveInBackground(deleteDoc(doc(db, GAMES_PATH, gameId)), "Error deleting game:");
-      setDeleteConfirmId(null);
-    };
-
-    const handleResumeGame = (gameId) => {
-      setActiveGameId(gameId);
-      setView('active_game');
+    const openGame = (gameId) => {
+      listScroll.current = window.scrollY;
+      setViewedGameId(gameId);
+      setView('match_details');
+      window.scrollTo(0, 0);
     };
 
     const getInitials = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
@@ -755,11 +753,10 @@ export default function CanastraApp() {
             const t1Score = g.rounds?.reduce((sum, r) => sum + (r.t1Score || 0), 0) || 0;
             const t2Score = g.rounds?.reduce((sum, r) => sum + (r.t2Score || 0), 0) || 0;
             const isFinished = t1Score >= WIN_SCORE || t2Score >= WIN_SCORE || g.isCompleted;
-            const isDeleting = deleteConfirmId === g.id;
 
             return (
-              <div key={g.id} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 shadow-sm relative overflow-hidden">
-                <div className="flex justify-between items-start mb-4 relative z-10">
+              <button key={g.id} onClick={() => openGame(g.id)} className="block w-full text-left bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 shadow-sm transition-all active:scale-[0.98]">
+                <div className="flex justify-between items-start mb-4">
                   <div>
                     <span className={`text-xs font-black uppercase tracking-wider px-3 py-1 rounded-lg ${isFinished ? 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300' : 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'}`}>
                       {isFinished ? 'Completed' : 'In Progress'}
@@ -768,41 +765,21 @@ export default function CanastraApp() {
                       {g.createdAt?.toDate().toLocaleDateString()} {g.createdAt?.toDate().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                     </div>
                   </div>
-                  
-                  {!isDeleting && (
-                    <div className="flex space-x-2">
-                      <button onClick={() => handleResumeGame(g.id)} className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl hover:bg-blue-100 transition-colors active:scale-95" title={isFinished ? "View/Edit" : "Resume"}>
-                        {isFinished ? <Pen size={18} /> : <Play size={18} />}
-                      </button>
-                      <button onClick={() => setDeleteConfirmId(g.id)} className="p-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100 transition-colors active:scale-95" title="Delete">
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                  )}
+                  <ChevronRight size={20} className="text-gray-300 dark:text-gray-500 shrink-0" />
                 </div>
 
-                {isDeleting ? (
-                  <div className="absolute inset-0 bg-white/95 dark:bg-gray-800/95 z-20 flex flex-col items-center justify-center p-4">
-                    <p className="font-bold text-gray-800 dark:text-gray-100 mb-4 text-center">Delete this game permanently?</p>
-                    <div className="flex space-x-3 w-full max-w-[250px]">
-                      <button onClick={() => setDeleteConfirmId(null)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl font-semibold active:scale-95">Cancel</button>
-                      <button onClick={() => executeDelete(g.id)} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl font-semibold active:scale-95">Delete</button>
-                    </div>
+                <div className="flex justify-between items-center text-center bg-gray-50 dark:bg-gray-900 p-4 rounded-xl">
+                  <div className="flex-1">
+                    <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team1)}</div>
+                    <div className={`text-3xl font-black ${t1Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t1Score}</div>
                   </div>
-                ) : (
-                  <div className="flex justify-between items-center text-center bg-gray-50 dark:bg-gray-900 p-4 rounded-xl relative z-10">
-                    <div className="flex-1">
-                      <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team1)}</div>
-                      <div className={`text-3xl font-black ${t1Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t1Score}</div>
-                    </div>
-                    <div className="px-4 text-gray-300 dark:text-gray-600 font-black text-xl italic">vs</div>
-                    <div className="flex-1">
-                      <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team2)}</div>
-                      <div className={`text-3xl font-black ${t2Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t2Score}</div>
-                    </div>
+                  <div className="px-4 text-gray-300 dark:text-gray-600 font-black text-xl italic">vs</div>
+                  <div className="flex-1">
+                    <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team2)}</div>
+                    <div className={`text-3xl font-black ${t2Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t2Score}</div>
                   </div>
-                )}
-              </div>
+                </div>
+              </button>
             );
           })}
           {games.length === 0 && (
@@ -812,6 +789,106 @@ export default function CanastraApp() {
             </div>
           )}
         </div>
+      </div>
+    );
+  };
+
+  // Read-only match, opened from the Game Register
+  const renderMatchDetails = () => {
+    const backToList = () => {
+      setDeleteConfirmId(null);
+      setView('game_register');
+      requestAnimationFrame(() => window.scrollTo(0, listScroll.current));
+    };
+    const backButton = (
+      <button onClick={backToList} aria-label="Back to Game Register" className="p-2 bg-gray-100 dark:bg-gray-800 dark:text-white rounded-full active:scale-95"><ChevronLeft /></button>
+    );
+
+    const game = games.find(g => g.id === viewedGameId);
+    if (!game) return <div className="p-4 max-w-lg mx-auto">{backButton}<p className="mt-6 text-center text-gray-500">This match no longer exists.</p></div>;
+
+    const rounds = game.rounds || [];
+    const { t1, t2 } = getGameTotals(game);
+    const isFinished = isFinishedGame(game);
+    const getInitials = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
+    const t1Initials = getInitials(game.team1);
+    const t2Initials = getInitials(game.team2);
+
+    const handleEdit = () => {
+      setActiveGameId(game.id);
+      setView('active_game');
+      window.scrollTo(0, 0);
+    };
+    const handleDelete = () => {
+      if (!user) return;
+      saveInBackground(deleteDoc(doc(db, GAMES_PATH, game.id)), "Error deleting game:");
+      backToList();
+    };
+
+    return (
+      <div className="p-4 max-w-lg mx-auto pb-12">
+        <div className="flex items-center gap-2 mb-6">
+          {backButton}
+          <div className="flex-1 min-w-0">
+            <h2 className="text-xl font-bold leading-tight dark:text-white">{isFinished ? 'Match' : 'In Progress'}</h2>
+            <div className="text-xs text-gray-400 font-medium">{game.createdAt?.toDate().toLocaleDateString()} {game.createdAt?.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+          </div>
+          <button onClick={handleEdit} className="flex items-center px-3 py-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl font-bold text-sm active:scale-95">
+            {isFinished ? <><Pen size={16} className="mr-1.5" /> Edit</> : <><Play size={16} className="mr-1.5" /> Resume</>}
+          </button>
+          <button onClick={() => setDeleteConfirmId(game.id)} className="flex items-center px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl font-bold text-sm active:scale-95">
+            <Trash2 size={16} className="mr-1.5" /> Delete
+          </button>
+        </div>
+
+        <div className="flex gap-4 mb-4">
+          {[[t1Initials, t1, t1 > t2], [t2Initials, t2, t2 > t1]].map(([initials, total, ahead], i) => (
+            <div key={i} className={`flex-1 rounded-3xl p-4 text-center shadow-sm border ${isFinished && ahead ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}>
+              <h3 className="text-xl font-black text-gray-700 dark:text-gray-200 leading-tight tracking-wide">{initials}</h3>
+              <div className={`text-5xl font-black tracking-tighter my-1 ${isFinished && ahead ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'}`}>{total}</div>
+              <div className="h-5 text-sm font-bold text-green-600 dark:text-green-400">{isFinished && (ahead ? 'Winners' : t1 === t2 ? 'Tie' : '')}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <table className="w-full text-center text-sm">
+            <thead>
+              <tr className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 text-xs uppercase tracking-widest text-gray-500 dark:text-gray-400 font-black">
+                <th className="py-4 px-2">Rnd</th>
+                <th className="py-4 px-2">Dlr</th>
+                <th className="py-4 px-2 text-blue-500">{t1Initials}</th>
+                <th className="py-4 px-2 text-emerald-500">{t2Initials}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rounds.map((r, idx) => (
+                <tr key={idx} className="border-b border-gray-100 dark:border-gray-700 last:border-0">
+                  <td className="py-3 px-2 font-bold text-gray-500 dark:text-gray-300">{r.r}</td>
+                  <td className="py-3 px-2 font-bold text-gray-400">{getInitials([r.dealerId])}</td>
+                  <td className="py-3 px-2 font-mono font-bold text-base dark:text-white">{r.t1Score}</td>
+                  <td className="py-3 px-2 font-mono font-bold text-base dark:text-white">{r.t2Score}</td>
+                </tr>
+              ))}
+              {rounds.length === 0 && (
+                <tr><td colSpan="4" className="py-8 text-gray-400 font-medium">No rounds recorded yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {deleteConfirmId === game.id && (
+          <div className="fixed inset-0 z-50 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div role="alertdialog" aria-label="Delete match" className="bg-white dark:bg-gray-800 rounded-3xl p-6 w-full max-w-sm text-center shadow-2xl">
+              <p className="font-black text-lg text-gray-900 dark:text-white mb-1">Delete this match permanently?</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{t1Initials} {t1} vs {t2Initials} {t2}</p>
+              <div className="flex gap-3">
+                <button onClick={() => setDeleteConfirmId(null)} className="flex-1 px-4 py-3 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl font-semibold active:scale-95">Cancel</button>
+                <button onClick={handleDelete} className="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl font-semibold active:scale-95">Delete</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -1218,6 +1295,7 @@ export default function CanastraApp() {
       {view === 'dashboard' && renderDashboard()}
       {view === 'player_details' && renderPlayerDetails()}
       {view === 'game_register' && renderGameRegister()}
+      {view === 'match_details' && renderMatchDetails()}
       {view === 'new_game' && renderNewGame()}
       {view === 'active_game' && renderActiveGame()}
       
