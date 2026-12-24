@@ -525,14 +525,13 @@ export default function CanastraApp() {
         </div>
 
         <div className="overflow-auto max-h-[max(18rem,calc(100dvh-12rem))] bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <table className="w-full text-left border-collapse min-w-[1120px]">
+          <table className="w-full text-left border-collapse min-w-[1010px]">
             <thead>
               <tr>
                 <th className="sticky top-0 left-0 z-20 bg-gray-50 dark:bg-gray-700 shadow-[inset_-1px_-1px_0_#e5e7eb] dark:shadow-[inset_-1px_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200">Player</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Elo</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Win %</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Avg Spread</th>
-                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Total Pts</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Round</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Pts/Game</th>
                 <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_0_-1px_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_#4b5563] p-4 font-bold text-gray-700 dark:text-gray-200 text-center whitespace-nowrap">Games</th>
@@ -543,25 +542,24 @@ export default function CanastraApp() {
             </thead>
             <tbody>
               {stats.map(s => (
-                <tr key={s.id} onClick={() => openPlayer(s.id)} className="group border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer">
-                  <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 group-active:bg-gray-100 dark:group-hover:bg-gray-800 dark:group-active:bg-gray-700 transition-colors shadow-[inset_-1px_0_0_#e5e7eb] dark:shadow-[inset_-1px_0_0_#4b5563] p-4">
+                <tr key={s.id} onClick={() => openPlayer(s.id)} className="group border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 group-active:bg-gray-100 dark:group-hover:bg-gray-700 dark:group-active:bg-gray-700 transition-colors shadow-[inset_-1px_0_0_#e5e7eb] dark:shadow-[inset_-1px_0_0_#4b5563] p-4">
                     <div className="font-bold dark:text-white flex items-center whitespace-nowrap">{s.name}<RankChange change={s.rankChange} /><ChevronRight size={16} className="ml-1 text-gray-300 dark:text-gray-500" /></div>
                     <div className="text-xs font-bold text-gray-400">{s.initials}</div>
                   </td>
-                  <td className="p-4 text-center font-mono font-black text-lg dark:text-white">{s.matches > 0 ? s.elo : '-'}</td>
-                  <td className="p-4 text-center font-medium dark:text-gray-300">{s.winPct}%</td>
+                  <td className="p-4 text-center font-mono font-black text-lg text-blue-600 dark:text-blue-400">{s.matches > 0 ? s.elo : '-'}</td>
+                  <td className="p-4 text-center font-medium text-blue-600 dark:text-blue-400">{s.winPct}%</td>
                   <td className={`p-4 text-center font-mono font-bold ${spreadColor(s.avgSpread)}`}>{formatSpread(s.avgSpread)}</td>
-                  <td className="p-4 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{s.totalPoints}</td>
-                  <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerRound}</td>
-                  <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.ptsPerGame}</td>
-                  <td className="p-4 text-center font-medium dark:text-gray-300">{s.matches}</td>
-                  <td className="p-4 text-center font-mono font-medium text-gray-600 dark:text-gray-400">{s.roundsPerGame}</td>
-                  <td className="p-4 text-center text-green-600 font-bold">{s.wins}</td>
+                  <td className="p-4 text-center font-mono font-medium text-blue-600 dark:text-blue-400">{s.ptsPerRound}</td>
+                  <td className="p-4 text-center font-mono font-medium text-blue-600 dark:text-blue-400">{s.ptsPerGame}</td>
+                  <td className="p-4 text-center font-medium text-blue-600 dark:text-blue-400">{s.matches}</td>
+                  <td className="p-4 text-center font-mono font-medium text-blue-600 dark:text-blue-400">{s.roundsPerGame}</td>
+                  <td className="p-4 text-center text-green-600 dark:text-green-400 font-bold">{s.wins}</td>
                   <td className="p-4 text-center"><FormCircles results={s.results} /></td>
                 </tr>
               ))}
               {stats.length === 0 && (
-                <tr><td colSpan="11" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
+                <tr><td colSpan="10" className="p-8 text-center text-gray-500">No gameplay data available yet.</td></tr>
               )}
             </tbody>
           </table>
@@ -1172,7 +1170,7 @@ export default function CanastraApp() {
                 {rounds.map((r, idx) => {
                   const dInitials = players.find(p => p.id === r.dealerId)?.initials || '?';
                   return (
-                    <tr key={idx} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors cursor-pointer active:bg-gray-100"
+                    <tr key={idx} className="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer active:bg-gray-100 dark:active:bg-gray-700"
                         onClick={() => setPointModal({ open: true, roundIndex: idx, t1Score: r.t1Score, t2Score: r.t2Score })}>
                       <td className="py-4 px-2 font-bold text-gray-500 dark:text-gray-300">{r.r}</td>
                       <td className="py-4 px-2 font-bold text-gray-400 bg-gray-50/50 dark:bg-gray-800/50">{dInitials}</td>
