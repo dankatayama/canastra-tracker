@@ -109,23 +109,27 @@ const isFinishedGame = (g) => {
 // partners gain or lose the same amount. Everyone starts at ELO_START.
 const ELO_START = 1000;
 const ELO_K = 32;
-// Returns the current ratings and what each match gave team 1 (team 2 got the opposite).
+// Returns the current ratings, what each finished match gave team 1 (team 2 got
+// the opposite), and what each team gains by winning, for unfinished matches too.
 const getElo = (games) => {
   const ratings = {};
   const team1Changes = {};
+  const winGains = {};
   const of = (id) => ratings[id] ?? ELO_START;
   const teamElo = (ids) => ids.reduce((s, id) => s + of(id), 0) / ids.length;
   // games are sorted newest first; ratings build up from the oldest
-  games.filter(isFinishedGame).reverse().forEach(g => {
+  [...games].reverse().forEach(g => {
     const { t1, t2 } = getGameTotals(g);
     const expected = 1 / (1 + 10 ** ((teamElo(g.team2) - teamElo(g.team1)) / 400));
+    winGains[g.id] = { t1: ELO_K * (1 - expected), t2: ELO_K * expected };
+    if (!isFinishedGame(g)) return;
     const actual = t1 === t2 ? 0.5 : t1 > t2 ? 1 : 0;
     const change = ELO_K * (actual - expected);
     team1Changes[g.id] = change;
     g.team1.forEach(id => { ratings[id] = of(id) + change; });
     g.team2.forEach(id => { ratings[id] = of(id) - change; });
   });
-  return { ratings, team1Changes };
+  return { ratings, team1Changes, winGains };
 };
 
 // Which team reached a score first (1 or 2). If both pass it in the same
@@ -280,6 +284,12 @@ const formatSpread = (n) => {
 };
 
 const formatEloChange = (n) => (n > 0 ? '+' : '') + n.toFixed(1);
+
+const eloColor = (n) => {
+  if (n > 0) return 'text-green-600 dark:text-green-400';
+  if (n < 0) return 'text-red-600 dark:text-red-400';
+  return 'text-gray-500 dark:text-gray-400';
+};
 
 const spreadColor = (n) => {
   const v = Math.round(n);
@@ -722,7 +732,7 @@ export default function CanastraApp() {
                         <div className="font-bold dark:text-white">with {initialsOf(m.teammateIds)}</div>
                         <div className="text-xs text-gray-400">vs {initialsOf(m.opponentIds)}</div>
                       </td>
-                      <td className={`px-2 py-3 text-center font-mono font-bold ${eloChange > 0 ? 'text-green-600 dark:text-green-400' : eloChange < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{formatEloChange(eloChange)}</td>
+                      <td className={`px-2 py-3 text-center font-mono font-bold ${eloColor(eloChange)}`}>{formatEloChange(eloChange)}</td>
                       <td className="px-2 py-3 text-center">
                         <div className={`font-mono font-bold ${spreadColor(m.spread)}`}>{formatSpread(m.spread)}</div>
                         <div className="text-xs text-gray-400 whitespace-nowrap">{m.points}-{m.conceded}</div>
@@ -752,6 +762,14 @@ export default function CanastraApp() {
     };
 
     const getInitials = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
+    const { team1Changes, winGains } = getElo(games);
+
+    // Finished: Elo points won or lost. In progress: points the team gets if it wins.
+    const renderElo = (isFinished, change, winGain) => (
+      <div className={`text-xs font-bold mt-1 whitespace-nowrap ${isFinished ? eloColor(change) : 'text-gray-500 dark:text-gray-400'}`}>
+        {isFinished ? `${formatEloChange(change)} Elo` : `Win: ${formatEloChange(winGain)} Elo`}
+      </div>
+    );
 
     return (
       <div className="p-4 max-w-lg mx-auto pb-12">
@@ -784,11 +802,13 @@ export default function CanastraApp() {
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team1)}</div>
                     <div className={`text-3xl font-black ${t1Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t1Score}</div>
+                    {renderElo(isFinished, team1Changes[g.id], winGains[g.id].t1)}
                   </div>
                   <div className="px-4 text-gray-300 dark:text-gray-600 font-black text-xl italic">vs</div>
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team2)}</div>
                     <div className={`text-3xl font-black ${t2Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t2Score}</div>
+                    {renderElo(isFinished, -team1Changes[g.id], winGains[g.id].t2)}
                   </div>
                 </div>
               </button>
@@ -1069,7 +1089,7 @@ export default function CanastraApp() {
               disabled={!isReady}
               className={`w-full p-4 rounded-2xl font-black text-xl flex justify-center items-center transition-all active:scale-95 ${isReady ? 'bg-blue-600 text-white shadow-xl shadow-blue-200 dark:shadow-none hover:bg-blue-700' : 'bg-gray-200 text-gray-400 dark:bg-gray-700 dark:text-gray-500'}`}
             >
-              Start Canastra Game <Play className="ml-2" fill="currentColor" />
+              Start Match <Play className="ml-2" fill="currentColor" />
             </button>
           </div>
         )}
