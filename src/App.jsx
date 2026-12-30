@@ -291,6 +291,19 @@ const eloColor = (n) => {
   return 'text-gray-500 dark:text-gray-400';
 };
 
+// One team's Elo line for a match. Finished: points won or lost.
+// In progress: points the team gets if it wins.
+const MatchElo = ({ elo, game, team }) => {
+  const isFinished = isFinishedGame(game);
+  const change = (team === 1 ? 1 : -1) * (elo.team1Changes[game.id] || 0);
+  const winGain = elo.winGains[game.id][team === 1 ? 't1' : 't2'];
+  return (
+    <div className={`text-xs font-bold mt-1 whitespace-nowrap ${isFinished ? eloColor(change) : 'text-gray-600 dark:text-gray-300'}`}>
+      {isFinished ? `${formatEloChange(change)} Elo` : `Win: ${formatEloChange(winGain)} Elo`}
+    </div>
+  );
+};
+
 const spreadColor = (n) => {
   const v = Math.round(n);
   if (v > 0) return 'text-green-600 dark:text-green-400';
@@ -762,14 +775,7 @@ export default function CanastraApp() {
     };
 
     const getInitials = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
-    const { team1Changes, winGains } = getElo(games);
-
-    // Finished: Elo points won or lost. In progress: points the team gets if it wins.
-    const renderElo = (isFinished, change, winGain) => (
-      <div className={`text-xs font-bold mt-1 whitespace-nowrap ${isFinished ? eloColor(change) : 'text-gray-500 dark:text-gray-400'}`}>
-        {isFinished ? `${formatEloChange(change)} Elo` : `Win: ${formatEloChange(winGain)} Elo`}
-      </div>
-    );
+    const elo = getElo(games);
 
     return (
       <div className="p-4 max-w-lg mx-auto pb-12">
@@ -802,13 +808,13 @@ export default function CanastraApp() {
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team1)}</div>
                     <div className={`text-3xl font-black ${t1Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t1Score}</div>
-                    {renderElo(isFinished, team1Changes[g.id], winGains[g.id].t1)}
+                    <MatchElo elo={elo} game={g} team={1} />
                   </div>
                   <div className="px-4 text-gray-300 dark:text-gray-600 font-black text-xl italic">vs</div>
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team2)}</div>
                     <div className={`text-3xl font-black ${t2Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t2Score}</div>
-                    {renderElo(isFinished, -team1Changes[g.id], winGains[g.id].t2)}
+                    <MatchElo elo={elo} game={g} team={2} />
                   </div>
                 </div>
               </button>
@@ -1177,6 +1183,7 @@ export default function CanastraApp() {
       setPointModal({ open: false, roundIndex: -1, t1Score: '', t2Score: '' });
     };
 
+    const elo = getElo(games);
     const t1Styles = getScoreStyles(t1Total);
     const t2Styles = getScoreStyles(t2Total);
 
@@ -1197,6 +1204,7 @@ export default function CanastraApp() {
           <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-sm border border-gray-100 dark:border-gray-700 relative overflow-hidden transition-colors ${t1Styles.bg}`}>
             <h3 className="text-2xl font-black text-gray-700 dark:text-gray-200 mb-2 leading-tight tracking-wide">{t1Initials}</h3>
             <span className={`text-6xl font-black mb-1 ${t1Styles.color} tracking-tighter`}>{t1Total}</span>
+            <MatchElo elo={elo} game={game} team={1} />
             {t1Styles.handicap > 0 ? (
               <span className={`text-xs font-black px-3 py-1 mt-2 rounded-full bg-white/60 dark:bg-black/30 shadow-sm ${t1Styles.color}`}>
                 Handicap: {t1Styles.handicap}
@@ -1207,6 +1215,7 @@ export default function CanastraApp() {
           <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center justify-center text-center shadow-sm border border-gray-100 dark:border-gray-700 relative overflow-hidden transition-colors ${t2Styles.bg}`}>
             <h3 className="text-2xl font-black text-gray-700 dark:text-gray-200 mb-2 leading-tight tracking-wide">{t2Initials}</h3>
             <span className={`text-6xl font-black mb-1 ${t2Styles.color} tracking-tighter`}>{t2Total}</span>
+            <MatchElo elo={elo} game={game} team={2} />
             {t2Styles.handicap > 0 ? (
               <span className={`text-xs font-black px-3 py-1 mt-2 rounded-full bg-white/60 dark:bg-black/30 shadow-sm ${t2Styles.color}`}>
                 Handicap: {t2Styles.handicap}
