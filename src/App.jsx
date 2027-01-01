@@ -132,6 +132,24 @@ const getElo = (games) => {
   return { ratings, team1Changes, winGains };
 };
 
+// Stats periods. A match belongs to the year it started in, on this device's clock.
+// Elo is built only from the games it is given, so year to date starts everyone
+// again at ELO_START on January 1.
+const PERIODS = [{ id: 'ytd', label: 'YTD' }, { id: 'all', label: 'All time' }];
+const getPeriodGames = (games, period) => {
+  if (period === 'all') return games;
+  const year = new Date().getFullYear();
+  return games.filter(g => g.createdAt?.toDate().getFullYear() === year);
+};
+
+const PeriodToggle = ({ period, onChange }) => (
+  <div role="group" aria-label="Stats period" className="flex p-1 mb-4 bg-gray-200 dark:bg-gray-700 rounded-xl">
+    {PERIODS.map(({ id, label }) => (
+      <button key={id} onClick={() => onChange(id)} aria-pressed={period === id} className={`flex-1 py-2 rounded-lg text-sm font-bold transition-colors ${period === id ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-gray-600 dark:text-gray-300'}`}>{label}</button>
+    ))}
+  </div>
+);
+
 // Which team reached a score first (1 or 2). If both pass it in the same
 // round, the higher total counts; null if nobody did or they were level.
 const firstTeamTo = (g, target) => {
@@ -546,11 +564,14 @@ export default function CanastraApp() {
   };
 
   const [statsPlayerId, setStatsPlayerId] = useState(null);
+  const [statsPeriod, setStatsPeriod] = useState('ytd'); // shared by the dashboard and player details
+  const statsGames = getPeriodGames(games, statsPeriod);
+  const noMatchesText = statsPeriod === 'ytd' ? `No finished matches in ${new Date().getFullYear()} yet.` : 'No finished matches yet.';
 
   const renderDashboard = () => {
     // Calculate metrics in-memory
-    const rankChanges = getRankChanges(games, players);
-    const stats = getStandings(games, players).map(s => ({ ...s, rankChange: rankChanges[s.id] })).sort((a, b) => compareRank(a, b) || a.name.localeCompare(b.name));
+    const rankChanges = getRankChanges(statsGames, players);
+    const stats = getStandings(statsGames, players).map(s => ({ ...s, rankChange: rankChanges[s.id] })).sort((a, b) => compareRank(a, b) || a.name.localeCompare(b.name));
 
     const openPlayer = (id) => { setStatsPlayerId(id); setView('player_details'); window.scrollTo(0, 0); };
 
@@ -561,7 +582,10 @@ export default function CanastraApp() {
           <h2 className="text-2xl font-bold dark:text-white">Dashboard</h2>
         </div>
 
-        <div className="overflow-auto max-h-[max(18rem,calc(100dvh-12rem))] bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <PeriodToggle period={statsPeriod} onChange={setStatsPeriod} />
+        {stats.length > 0 && !statsGames.some(isFinishedGame) && <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 px-1">{noMatchesText}</p>}
+
+        <div className="overflow-auto max-h-[max(18rem,calc(100dvh-16rem))] bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
           <table className="w-full text-left border-collapse min-w-[1010px]">
             <thead>
               <tr>
@@ -601,7 +625,7 @@ export default function CanastraApp() {
             </tbody>
           </table>
         </div>
-        {stats.length > 0 && <p className="text-xs text-gray-400 mt-3 px-1">Ranked by Elo: everyone starts at 1000, and beating a stronger team earns more. Arrows show how the last finished match changed each rank. Tap a player for adversaries and partners. Last 5 shows the most recent match on the left.</p>}
+        {stats.length > 0 && <p className="text-xs text-gray-400 mt-3 px-1">Ranked by Elo: everyone starts {statsPeriod === 'ytd' ? 'each year ' : ''}at 1000, and beating a stronger team earns more. Arrows show how the last finished match changed each rank. Tap a player for adversaries and partners. Last 5 shows the most recent match on the left.</p>}
       </div>
     );
   };
@@ -617,9 +641,9 @@ export default function CanastraApp() {
       );
     }
 
-    const results = getPlayerResults(games, player.id);
+    const results = getPlayerResults(statsGames, player.id);
     const summary = summarizeResults(results);
-    const { team1Changes } = getElo(games);
+    const { team1Changes } = getElo(statsGames);
     const initialsOf = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
 
     const buildRows = (key) => {
@@ -678,7 +702,7 @@ export default function CanastraApp() {
                 </tr>
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan="5" className="p-6 text-center text-gray-500">No finished matches yet.</td></tr>
+                <tr><td colSpan="5" className="p-6 text-center text-gray-500">{noMatchesText}</td></tr>
               )}
             </tbody>
           </table>
@@ -693,6 +717,8 @@ export default function CanastraApp() {
           <h2 className="text-2xl font-bold dark:text-white">{player.name}</h2>
           <span className="ml-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1 rounded-lg text-sm font-black tracking-widest">{player.initials}</span>
         </div>
+
+        <PeriodToggle period={statsPeriod} onChange={setStatsPeriod} />
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
           <div className="grid grid-cols-3 gap-x-2 gap-y-4 text-center mb-4">
@@ -754,7 +780,7 @@ export default function CanastraApp() {
                   );
                 })}
                 {results.length === 0 && (
-                  <tr><td colSpan="4" className="p-6 text-center text-gray-500">No finished matches yet.</td></tr>
+                  <tr><td colSpan="4" className="p-6 text-center text-gray-500">{noMatchesText}</td></tr>
                 )}
               </tbody>
             </table>
