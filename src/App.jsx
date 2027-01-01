@@ -142,6 +142,21 @@ const getPeriodGames = (games, period) => {
   return games.filter(g => g.createdAt?.toDate().getFullYear() === year);
 };
 
+// Same as getElo's per-match numbers, but with every year rated on its own, so
+// each match shows what it was worth in its year's ranking.
+const getYearlyElo = (games) => {
+  const byYear = {};
+  games.forEach(g => {
+    const year = g.createdAt?.toDate().getFullYear();
+    (byYear[year] ||= []).push(g);
+  });
+  const years = Object.values(byYear).map(getElo);
+  return {
+    team1Changes: Object.assign({}, ...years.map(y => y.team1Changes)),
+    winGains: Object.assign({}, ...years.map(y => y.winGains)),
+  };
+};
+
 const PeriodToggle = ({ period, onChange }) => (
   <div role="group" aria-label="Stats period" className="flex p-1 mb-4 bg-gray-200 dark:bg-gray-700 rounded-xl">
     {PERIODS.map(({ id, label }) => (
@@ -309,15 +324,39 @@ const eloColor = (n) => {
   return 'text-gray-500 dark:text-gray-400';
 };
 
-// One team's Elo line for a match. Finished: points won or lost.
+// One team's Elo points for a match. Finished: points won or lost.
 // In progress: points the team gets if it wins.
+const getMatchElo = (elo, game, team) => ({
+  change: (team === 1 ? 1 : -1) * (elo.team1Changes[game.id] || 0),
+  winGain: elo.winGains[game.id][team === 1 ? 't1' : 't2'],
+});
+
 const MatchElo = ({ elo, game, team }) => {
   const isFinished = isFinishedGame(game);
-  const change = (team === 1 ? 1 : -1) * (elo.team1Changes[game.id] || 0);
-  const winGain = elo.winGains[game.id][team === 1 ? 't1' : 't2'];
+  const { change, winGain } = getMatchElo(elo, game, team);
   return (
     <div className={`text-xs font-bold mt-1 whitespace-nowrap ${isFinished ? eloColor(change) : 'text-gray-600 dark:text-gray-300'}`}>
       {isFinished ? `${formatEloChange(change)} Elo` : `Win: ${formatEloChange(winGain)} Elo`}
+    </div>
+  );
+};
+
+// Both teams' Elo points for a match, on one line around a label
+const MatchEloRow = ({ label, elo, game }) => {
+  const isFinished = isFinishedGame(game);
+  const points = (team) => {
+    const { change, winGain } = getMatchElo(elo, game, team);
+    return (
+      <span className={`flex-1 font-mono font-bold ${isFinished ? eloColor(change) : 'text-gray-600 dark:text-gray-300'}`}>
+        {formatEloChange(isFinished ? change : winGain)}
+      </span>
+    );
+  };
+  return (
+    <div className="flex items-center text-center text-xs">
+      {points(1)}
+      <span className="w-28 shrink-0 text-gray-500 dark:text-gray-400 whitespace-nowrap">{label} Elo{isFinished ? '' : ' if won'}</span>
+      {points(2)}
     </div>
   );
 };
@@ -801,7 +840,8 @@ export default function CanastraApp() {
     };
 
     const getInitials = (ids) => ids.map(id => players.find(p => p.id === id)?.initials || '?').join(' & ');
-    const elo = getElo(games);
+    const allTimeElo = getElo(games);
+    const yearlyElo = getYearlyElo(games);
 
     return (
       <div className="p-4 max-w-lg mx-auto pb-12">
@@ -834,14 +874,16 @@ export default function CanastraApp() {
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team1)}</div>
                     <div className={`text-3xl font-black ${t1Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t1Score}</div>
-                    <MatchElo elo={elo} game={g} team={1} />
                   </div>
                   <div className="px-4 text-gray-300 dark:text-gray-600 font-black text-xl italic">vs</div>
                   <div className="flex-1">
                     <div className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1 tracking-wide">{getInitials(g.team2)}</div>
                     <div className={`text-3xl font-black ${t2Score >= WIN_SCORE ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>{t2Score}</div>
-                    <MatchElo elo={elo} game={g} team={2} />
                   </div>
+                </div>
+                <div className="mt-3 px-4 space-y-1">
+                  <MatchEloRow label={g.createdAt?.toDate().getFullYear() === new Date().getFullYear() ? 'YTD' : g.createdAt?.toDate().getFullYear()} elo={yearlyElo} game={g} />
+                  <MatchEloRow label="All time" elo={allTimeElo} game={g} />
                 </div>
               </button>
             );
@@ -1209,7 +1251,7 @@ export default function CanastraApp() {
       setPointModal({ open: false, roundIndex: -1, t1Score: '', t2Score: '' });
     };
 
-    const elo = getElo(games);
+    const elo = getYearlyElo(games);
     const t1Styles = getScoreStyles(t1Total);
     const t2Styles = getScoreStyles(t2Total);
 
